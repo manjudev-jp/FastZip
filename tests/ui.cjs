@@ -16,7 +16,7 @@ function mock(){
       if(name==="choose")return window.pick;
       if(name==="places")return ["downloads","desktop","documents","pictures","home"].map(k=>[k,"C:/Users/Test/"+k]);
       if(name==="folder"){
-        const files=["プロジェクト資料","写真","配布資料.zip","デザイン素材.7z","会議メモ.txt","売上レポート.xlsx","旅行の記録.jpg","請求書.pdf","バックアップ.tar.gz","ロゴ.png","契約書.docx","仕様書.pdf"];
+        const files=args.path.endsWith("desktop")?Array.from({length:500},(_,i)=>"item"+i+".txt"):["プロジェクト資料","写真","配布資料.zip","デザイン素材.7z","会議メモ.txt","売上レポート.xlsx","旅行の記録.jpg","請求書.pdf","バックアップ.tar.gz","ロゴ.png","契約書.docx","仕様書.pdf"];
         return {path:args.path,parent:"C:/Users/Test",skipped:0,items:files.map((n,i)=>({
           path:args.path+"/"+n,directory:i<2,size:(i+1)*231374,modified:1797540000-i*162540
         }))};
@@ -50,6 +50,11 @@ async function run(){
     if(mode==="empty")return;
     if(!mode){
       const local=name=>[...document.querySelectorAll(".localRow")].find(el=>el.title===name);
+      $("shortcuts").children[1].click();await tick();
+      key($("localRows"),"End");ok(local("item499.txt")?.firstChild.checked&&$("localRows").clientHeight<innerHeight,"virtual folder end");
+      document.querySelector('[data-sort="name"]').click();ok(local("item499.txt")?.firstChild.checked,"keep sorted selection");
+      document.querySelector('[data-sort="name"]').click();key($("localRows"),"Home");ok(local("item0.txt")?.firstChild.checked,"virtual folder home");
+      $("back").click();await tick();
       ok(local("写真")&&local("配布資料.zip"),"local files");
       local("写真").dispatchEvent(new MouseEvent("dblclick"));await tick();
       ok($("crumbs").lastChild.textContent==="写真","folder navigation");

@@ -45,7 +45,7 @@ function createExplorer(){
         const ext=f.name.match(/\.([^.]+)$/)?.[1];
         f.type=f.directory?"フォルダー":archive.test(f.name)?"圧縮ファイル":ext?ext.toUpperCase()+" ファイル":"ファイル";
       }
-      search.value="";address();sort();
+      search.value="";address();sort(false);
     }catch(e){
       if(id!==token)return;
       if(folder){sync();notice(String(e));}
@@ -54,7 +54,7 @@ function createExplorer(){
       if(id===token){loading=false;rows.removeAttribute("aria-busy");}
     }
   }
-  function sort(){
+  function sort(keep=true){
     if(!folder)return;
     for(const b of document.querySelectorAll("[data-sort]")){
       b.dataset.direction=b.dataset.sort===order?(direction>0?"asc":"desc"):"";
@@ -62,14 +62,19 @@ function createExplorer(){
     }
     folder.items.sort((a,b)=>Number(b.directory)-Number(a.directory)||direction*(
       (["name","type"].includes(order)?compare.compare(a[order],b[order]):a[order]-b[order])||compare.compare(a.name,b.name)));
-    filter();
+    filter(keep);
   }
-  function filter(){
+  function filter(keep=false){
+    const focused=items[cursor],start=items[anchor];
     const term=search.value.toLowerCase();
     items=(folder?.items||[]).filter(f=>!term||f.name.toLowerCase().includes(term));
-    selected.clear();anchor=cursor=first=-1;rows.scrollTop=0;
+    if(!keep)selected.clear();
+    anchor=keep?items.indexOf(start):-1;
+    cursor=keep?items.indexOf(focused):-1;
+    first=-1;rows.scrollTop=0;
     $("localMessage").textContent=items.length?"":term?"一致する項目がありません":"このフォルダーは空です";
-    paint();sync();
+    paint();
+    if(cursor>=0){rows.scrollTop=Math.max(0,cursor*height-rows.clientHeight/2);paint();}
   }
   function sync(){
     const count=selected.size;
@@ -135,8 +140,13 @@ function createExplorer(){
     if(first===start)return;
     first=start;
     const end=Math.min(items.length,start+Math.ceil(rows.clientHeight/height)+16);
-    rows.style.paddingBlock=start*height+"px "+Math.max(0,items.length-end)*height+"px";
-    rows.replaceChildren(...items.slice(start,end).map((f,j)=>row(f,start+j)));
+    const spacer=count=>{
+      const pad=document.createElement("div");
+      pad.style.height=count*height+"px";
+      pad.setAttribute("aria-hidden","true");
+      return pad;
+    };
+    rows.replaceChildren(spacer(start),...items.slice(start,end).map((f,j)=>row(f,start+j)),spacer(items.length-end));
     sync();
   }
   rows.onscroll=paint;
@@ -162,7 +172,7 @@ function createExplorer(){
     }else return;
     e.preventDefault();
   };
-  search.oninput=filter;
+  search.oninput=()=>filter();
   search.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&items.length){rows.focus();selectItem(0,false,false);}};
   $("back").onclick=()=>visit(history.at(-1),true);
   $("parent").onclick=()=>visit(folder?.parent);
