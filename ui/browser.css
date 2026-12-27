@@ -19,7 +19,7 @@
 #browser input[type=checkbox] {margin:0;width:16px;height:16px;flex:none;cursor:pointer;appearance:none;border:1px solid var(--stroke);border-radius:4px;background:var(--surface);display:grid;place-items:center;transition:background var(--switch),border-color var(--switch)}
 #browser input[type=checkbox]:is(:hover,:checked) {border-color:var(--accent)}
 #browser input[type=checkbox]:checked {background:var(--accent)}
-#browser input[type=checkbox]:checked::before {content:"";width:4px;height:8px;border:solid white;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+#browser input[type=checkbox]:checked::before {content:"";width:4px;height:8px;border:solid var(--on-accent);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
 #browser input[type=checkbox]:indeterminate::before {content:"";width:8px;height:8px;background:var(--accent);border:0;transform:none}
 @media(forced-colors:active){#browser input[type=checkbox]{appearance:auto}}
 #archiveRows {min-height:0;flex:1;overflow:auto;scrollbar-gutter:stable}
@@ -31,6 +31,8 @@
 .member>button:enabled:hover {background:none}
 .member small {font-variant-numeric:tabular-nums}
 .member i {color:var(--action)}
+i[data-kind=zip] {color:light-dark(#215bad,#93beff)}
+i[data-kind=doc] {color:light-dark(#41628a,#adcef3)}
 i[data-kind=folder] {color:light-dark(#aa6e00,#fbc460)}
 i[data-kind=folder] svg {fill:light-dark(#ffdc77,#835708)}
 i[data-kind=photo] {color:light-dark(#7950ce,#c0a2ff)}

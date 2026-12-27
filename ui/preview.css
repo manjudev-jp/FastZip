@@ -67,22 +67,14 @@
 @media(max-width:735px){
   header {gap:6px;padding:8px}
   header .brand {font-size:0;gap:0}
-  header .tabs {padding-left:4px}
-  .tabs button {padding:0 8px}
   .tools {gap:0}
-  .tabs::before {display:none}
   body {--gutter:8px}
   #stage {min-height:0}
-  #empty {margin:6px}
-  #empty .buttons {flex-wrap:wrap;justify-content:center;margin-top:12px}
 }
 @media(max-width:485px){
   header .brand,.tabs button i {display:none}
-  .tabs {gap:0}
-  .tabs button {font-size:13px}
   #selection .toolbar button i {display:none}
   #hint {font-size:12px}
-  #empty h1 {font-size:19px}
   #previewContent .toolbar {padding:8px}
   #previewContent .icon {width:30px}
   #archiveSummary {font-size:12px}

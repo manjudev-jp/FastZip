@@ -1,35 +1,35 @@
-/* Ant Design 6 tokens, shared by the offline gallery and WebView. */
+/* FastZip desktop palette */
 :root {
   color-scheme:light dark;
-  --canvas:light-dark(#f5f5f5,#000);
-  --surface:light-dark(#fff,#141414);
-  --raised:light-dark(#fff,#1f1f1f);
-  --well:light-dark(#0000000a,#ffffff1a);
+  --canvas:light-dark(#f3f6f8,#1c242b);
+  --surface:light-dark(#fff,#141b21);
+  --raised:light-dark(#fff,#222d35);
+  --well:light-dark(#edf1f4,#293641);
   --control:var(--surface);
-  --ink:light-dark(#000000e0,#ffffffd9);
-  --muted:light-dark(#000000a6,#ffffffa6);
-  --faint:light-dark(#00000073,#ffffff73);
-  --line:light-dark(#f0f0f0,#303030);
-  --stroke:light-dark(#d9d9d9,#424242);
-  --hover:light-dark(#0000000a,#ffffff14);
-  --subtle:light-dark(#fafafa,#1d1d1d);
-  --selected:light-dark(#e6f4ff,#111a2c);
-  --selected-hover:light-dark(#bae0ff,#112545);
-  --accent:light-dark(#1677ff,#1668dc);
-  --accent-hover:light-dark(#4096ff,#3c89e8);
-  --accent-active:light-dark(#0958d9,#1554ad);
-  --action:light-dark(#1677ff,#4096ff);
-  --on-accent:white;
+  --ink:light-dark(#172732,#eef4f6);
+  --muted:light-dark(#4e606e,#b6c6d0);
+  --faint:light-dark(#60717c,#a1b4be);
+  --line:light-dark(#dce4e8,#34414b);
+  --stroke:light-dark(#c2cfd6,#516471);
+  --hover:light-dark(#eaf0f4,#2b3943);
+  --subtle:light-dark(#f6f9fb,#1c252d);
+  --selected:light-dark(#d8eeeb,#154443);
+  --selected-hover:light-dark(#c5e8e3,#205450);
+  --accent:light-dark(#006e68,#7adbd0);
+  --accent-hover:light-dark(#005d58,#9ce8dd);
+  --accent-active:light-dark(#004c48,#60cabd);
+  --action:light-dark(#006760,#8de5d9);
+  --on-accent:light-dark(white,#102929);
   --success:light-dark(#52c41a,#49aa19);
   --success-bg:light-dark(#f6ffed,#162312);
   --danger:light-dark(#ff4d4f,#dc4446);
-  --focus:light-dark(#91caff,#15325b);
+  --focus:var(--action);
   --shadow-control:0 2px 0 #00000005;
   --shadow-panel:none;
   --shadow-float:0 6px 16px 0 #00000014,0 3px 6px -4px #0000001f,0 9px 28px 8px #0000000d;
   --unit:4px;
-  --radius:6px;
-  --panel:8px;
+  --radius:7px;
+  --panel:12px;
   --body:14px;
   --small:12px;
   --subtitle:16px;
@@ -48,7 +48,9 @@
 }
 :root[data-theme="light"] {color-scheme: light}
 :root[data-theme="dark"] {color-scheme: dark}
-* {box-sizing:border-box}
+* {box-sizing:border-box;scrollbar-color:var(--stroke) transparent;caret-color:var(--action)}
+::selection {color:var(--ink);background:var(--selected-hover)}
+:focus-visible {outline:2px solid var(--focus);outline-offset:1px}
 [hidden] {display:none!important}
 body,h1,h2,h3,p,ul {margin:0}
 h1,h2,h3,strong {font-weight:600}
@@ -63,16 +65,16 @@ i {flex-shrink:0;justify-content:center}
 i svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 button,select,input {font:inherit;background:none;border:0;color:inherit;min-width:0}
 button,select,.toggle {cursor:pointer}
-button,.entry,select {height:32px;border-radius:var(--radius);transition:background-color var(--switch),color var(--switch),border-color var(--switch),box-shadow var(--switch)}
+button,.entry,select {height:36px;border-radius:var(--radius);transition:background-color var(--switch),color var(--switch),border-color var(--switch),box-shadow var(--switch)}
 button {justify-content:center;gap:8px;padding:0 12px;white-space:nowrap;font-weight:400}
 button:enabled:hover {background:var(--hover)}
 button:enabled:active {background:var(--well);transition-duration:var(--press)}
 button:disabled {cursor:not-allowed;color:var(--faint)}
 button:focus-visible,select:focus-visible,.toggle input:focus-visible {outline:3px solid var(--focus);outline-offset:1px}
-.icon {width:32px;height:32px;padding:0;flex-shrink:0}
+.icon {width:36px;height:36px;padding:0;flex-shrink:0}
 .primary,.secondary,.entry,select {padding:0 15px;background:var(--control);border:1px solid var(--stroke)}
 .primary,.secondary {box-shadow:var(--shadow-control)}
-.primary:enabled {background:var(--accent);color:white;border-color:transparent;box-shadow:0 2px 0 #0591ff1a}
+.primary:enabled {background:var(--accent);color:var(--on-accent);border-color:transparent;box-shadow:none}
 .primary:enabled:hover {background:var(--accent-hover)}
 .primary:enabled:active {background:var(--accent-active)}
 .primary:disabled,.secondary:disabled {background:var(--well);box-shadow:none}
@@ -82,7 +84,7 @@ button:focus-visible,select:focus-visible,.toggle input:focus-visible {outline:3
 .entry input {flex:1;outline:none;padding:0;line-height:22px}
 .entry input::placeholder {color:var(--faint)}
 .entry:hover,.entry:is(button):enabled:hover,select:enabled:hover {background:var(--control);border-color:var(--accent-hover)}
-.entry:focus-within,select:focus {outline:none;border-color:var(--accent);box-shadow:0 0 0 2px #0591ff1a}
+.entry:focus-within,select:focus {outline:none;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--action)}
 .entry i,.entry span {color:var(--muted)}
 .entry span:first-of-type:not(:last-child) {color:var(--ink);text-align:left;flex:1}
 .entry span,.ellipsis {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
@@ -92,7 +94,7 @@ button:focus-visible,select:focus-visible,.toggle input:focus-visible {outline:3
 .tabs button::after {content:"";position:absolute;inset:auto 0 -1px;height:2px;background:var(--action);transform:scaleX(0);transition:transform var(--unfold) var(--standard)}
 .tabs button[aria-pressed=true]::after {transform:none}
 .segments {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:relative;padding:2px;isolation:isolate;border-radius:6px;background:var(--well)}
-.segments button {height:28px;color:var(--muted);border-radius:4px}
+.segments button {height:32px;color:var(--muted);border-radius:4px}
 .segments button[aria-pressed=true] {color:var(--ink);background:none}
 .segments::before {content:"";z-index:-1;position:absolute;inset:2px auto 2px 2px;width:calc((100% - 4px)/3);border-radius:4px;background:light-dark(white,#424242);box-shadow:0 2px 8px -2px #0000000d,0 1px 2px -1px #00000012;transition:transform var(--unfold) var(--standard)}
 .segments:has(:nth-child(2)[aria-pressed=true])::before {transform:translateX(100%)}
@@ -123,8 +125,8 @@ option {background:var(--raised);color:var(--ink)}
 .track::before {content:"";display:block;height:100%;background:var(--accent);border-radius:inherit;transform-origin:left;transform:scaleX(var(--fraction,0));transition:transform var(--switch) linear}
 .track.pending::before {transform:scaleX(.32);animation:wait 1.2s var(--standard) infinite}
 @keyframes wait {from{transform:translateX(-32%) scaleX(.32)}to{transform:translateX(100%) scaleX(.32)}}
-@keyframes appear {from{opacity:0;transform:translateY(6px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
-@keyframes confirm {from{opacity:0;transform:translateY(4px) scale(.92);filter:blur(2px)}}
+@keyframes appear {from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;filter:none}}
+@keyframes confirm {from{opacity:0;transform:translateY(4px) scale(.92);}}
 .appear {animation:appear var(--arrive) var(--enter) backwards}
 .confirm {animation:confirm var(--unfold) var(--enter) backwards}
 dialog,[popover] {padding:0;border-radius:var(--panel);border:0;background:var(--raised);color:var(--ink);box-shadow:var(--shadow-float)}
