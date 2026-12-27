@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod explorer;
 mod shell;
 use fastzip::{Entry, Job, Outcome};
 use serde::Serialize;
@@ -123,6 +124,11 @@ async fn choose(window: Window, kind: String) -> Vec<PathBuf> {
             .set_title("圧縮するフォルダーを追加")
             .pick_folders()
             .unwrap_or_default(),
+        "location" => dialog
+            .set_title("表示するフォルダーを選択")
+            .pick_folder()
+            .into_iter()
+            .collect(),
         "destination" => dialog
             .set_title("保存先を選択")
             .pick_folder()
@@ -199,6 +205,8 @@ fn main() {
         .manage(Worker::default())
         .invoke_handler(tauri::generate_handler![
             launch,
+            explorer::places,
+            explorer::folder,
             browse,
             preview,
             stop_preview,
