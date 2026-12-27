@@ -51,7 +51,7 @@
           <i data-icon="folder"></i><nav id="crumbs" aria-label="現在の場所"></nav>
           <button class="icon" id="refresh" title="更新 (F5)" aria-label="更新"><i data-icon="refresh"></i></button>
         </div>
-        <label class="entry"><i data-icon="search"></i><input id="localSearch" type="search" placeholder="フォルダー内を検索" aria-label="フォルダー内を検索"></label>
+        <label class="entry"><i data-icon="search"></i><input id="localSearch" type="search" placeholder="この中を検索" aria-label="フォルダー内を検索"></label>
       </div>
       <aside id="places">
         <h2>よく使う場所</h2>
@@ -223,11 +223,11 @@
     <p class="note">現在のユーザーだけに適用されます。FastZip.exe を移動する前に設定をオフにしてください。</p>
   </div>
   <div id="guide" hidden>
-    <h3>圧縮する</h3><p>ファイルを追加して「圧縮」を押し、形式と保存先を確認して「圧縮する」を押します。</p>
+    <h3>圧縮する</h3><p>「ファイル」で対象にチェックを入れて「圧縮」を押します。フォルダーはダブルクリックで移動できます。別の場所からまとめるときは左側の「ファイルを選択」から圧縮リストに追加します。</p>
     <h3>プレビュー</h3><p>圧縮ファイルの一覧で「プレビュー」を押すと右側に表示されます。境界をドラッグして幅を調整できます。ダブルクリックか Enter で大きく表示し、Esc で戻ります。</p>
-    <h3>圧縮ファイルを開く・展開する</h3><p>「圧縮ファイルを開く」で ZIP・7z・tar.gz（.tgz）を開き、「展開」で対象と展開先を確認します。チェックした項目は検索・階層移動後も残ります。</p>
+    <h3>圧縮ファイルを開く・展開する</h3><p>ZIP・7z・tar.gz（.tgz）の名前をクリックすると中身を表示します。チェックして「展開」を押すと展開設定に進みます。何も選ばずに「展開」を押すとファイルを選べます。チェックした項目は検索・階層移動後も残ります。</p>
     <h3>エクスプローラーから使う</h3><p>右上の「…」から「Windows 連携」を開くと、右クリックメニューを追加できます。</p>
-    <h3>ショートカット</h3><p>Ctrl + O でファイル選択、Ctrl + F で圧縮ファイル内検索、Ctrl + Enter で圧縮・展開設定を開きます。</p>
+    <h3>ショートカット</h3><p>Ctrl + O でファイル選択、Ctrl + F で一覧を検索、Ctrl + Enter で圧縮・展開設定を開きます。</p>
     <p class="note">履歴はアプリの終了時に消えます。暗号化された圧縮ファイルやリンクの展開には対応していません。1回の上限は合計64 GiB、10万項目です。</p>
   </div>
   <ul id="recent" hidden></ul>
