@@ -1,0 +1,224 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod shell;
+use fastzip::{Entry, Job, Outcome};
+use serde::Serialize;
+use std::{
+    path::PathBuf,
+    sync::atomic::{AtomicBool, Ordering},
+};
+use tauri::{AppHandle, Emitter, Manager, State, Window};
+
+#[derive(Default)]
+struct Worker {
+    busy: AtomicBool,
+    cancel: AtomicBool,
+    scan: std::sync::Mutex<Option<std::sync::Arc<AtomicBool>>>,
+    preview: std::sync::Mutex<Option<std::sync::Arc<AtomicBool>>>,
+}
+
+#[tauri::command]
+fn launch() -> (String, Vec<PathBuf>) {
+    let mut args = std::env::args_os().skip(1).peekable();
+    let action = match args.peek().and_then(|s| s.to_str()) {
+        Some("--extract") => "extract",
+        Some("--zip") => "zip",
+        Some("--open") => "open",
+        _ => "auto",
+    };
+    if action != "auto" {
+        args.next();
+    }
+    (action.to_owned(), args.map(PathBuf::from).collect())
+}
+
+#[tauri::command]
+fn stop_scan(worker: State<Worker>) {
+    if let Some(flag) = worker.scan.lock().unwrap().take() {
+        flag.store(true, Ordering::Relaxed);
+    }
+}
+
+#[tauri::command]
+async fn browse(path: PathBuf, worker: State<'_, Worker>) -> Result<Vec<Entry>, String> {
+    let flag = std::sync::Arc::new(AtomicBool::new(false));
+    if let Some(old) = worker.scan.lock().unwrap().replace(flag.clone()) {
+        old.store(true, Ordering::Relaxed);
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        fastzip::contents(&path, &flag).map_err(|e| format!("書庫を開けませんでした。{e:#}"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[derive(Serialize)]
+struct Item {
+    path: PathBuf,
+    directory: bool,
+    size: u64,
+}
+
+#[tauri::command]
+fn stop_preview(worker: State<Worker>) {
+    if let Some(flag) = worker.preview.lock().unwrap().take() {
+        flag.store(true, Ordering::Relaxed);
+    }
+}
+
+#[tauri::command]
+async fn preview(
+    path: PathBuf,
+    member: Option<String>,
+    worker: State<'_, Worker>,
+) -> Result<tauri::ipc::Response, String> {
+    let flag = std::sync::Arc::new(AtomicBool::new(false));
+    if let Some(old) = worker.preview.lock().unwrap().replace(flag.clone()) {
+        old.store(true, Ordering::Relaxed);
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        fastzip::preview(&path, member.as_deref(), &flag)
+            .map(tauri::ipc::Response::new)
+            .map_err(|e| format!("プレビューできません。{e:#}"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn inspect(paths: Vec<PathBuf>) -> Result<Vec<Item>, String> {
+    paths
+        .into_iter()
+        .map(|path| {
+            let meta = path
+                .metadata()
+                .map_err(|e| format!("{} を開けません。{e}", path.display()))?;
+            let path = std::path::absolute(path).map_err(|e| e.to_string())?;
+            Ok(Item {
+                path,
+                directory: meta.is_dir(),
+                size: meta.len(),
+            })
+        })
+        .collect()
+}
+
+#[tauri::command]
+async fn choose(window: Window, kind: String) -> Vec<PathBuf> {
+    let dialog = rfd::FileDialog::new().set_parent(&window);
+    match kind.as_str() {
+        "archive" => dialog
+            .set_title("展開する書庫を選択")
+            .add_filter("書庫", &["zip", "7z", "tar.gz", "tgz"])
+            .add_filter("すべてのファイル", &["*"])
+            .pick_file()
+            .into_iter()
+            .collect(),
+        "file" => dialog
+            .set_title("圧縮するファイルを追加")
+            .pick_files()
+            .unwrap_or_default(),
+        "folder" => dialog
+            .set_title("圧縮するフォルダーを追加")
+            .pick_folders()
+            .unwrap_or_default(),
+        "destination" => dialog
+            .set_title("保存先を選択")
+            .pick_folder()
+            .into_iter()
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+#[tauri::command]
+async fn process(
+    app: AppHandle,
+    job: Job,
+    selected: Option<Vec<String>>,
+) -> Result<Outcome, String> {
+    let worker = app.state::<Worker>();
+    if worker.busy.swap(true, Ordering::SeqCst) {
+        return Err("すでに処理中です".into());
+    }
+    worker.cancel.store(false, Ordering::SeqCst);
+    let handle = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let worker = handle.state::<Worker>();
+        job.run_selected(
+            &worker.cancel,
+            |p| {
+                let _ = handle.emit("progress", p);
+            },
+            selected.as_deref(),
+        )
+        .map_err(|e| {
+            if worker.cancel.load(Ordering::SeqCst) {
+                "cancelled".into()
+            } else {
+                format!("{e:#}")
+            }
+        })
+    })
+    .await;
+    worker.busy.store(false, Ordering::SeqCst);
+    result.map_err(|_| "処理を続行できませんでした".to_string())?
+}
+
+#[tauri::command]
+fn cancel(worker: State<Worker>) {
+    worker.cancel.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn set_theme(window: Window, mode: &str) -> Result<(), String> {
+    let theme = match mode {
+        "dark" => Some(tauri::Theme::Dark),
+        "light" => Some(tauri::Theme::Light),
+        _ => None,
+    };
+    window.set_theme(theme).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn open_folder(path: PathBuf) -> Result<(), String> {
+    if !path.is_absolute() || !path.is_dir() {
+        return Err("フォルダーが見つかりません".into());
+    }
+    let windows = std::env::var_os("SystemRoot").ok_or("Windows の場所を取得できません")?;
+    std::process::Command::new(PathBuf::from(windows).join("explorer.exe"))
+        .arg(path)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn main() {
+    tauri::Builder::default()
+        .manage(Worker::default())
+        .invoke_handler(tauri::generate_handler![
+            launch,
+            browse,
+            preview,
+            stop_preview,
+            stop_scan,
+            shell::integration,
+            shell::default_apps,
+            inspect,
+            choose,
+            process,
+            cancel,
+            set_theme,
+            open_folder
+        ])
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && window.state::<Worker>().busy.load(Ordering::SeqCst)
+            {
+                api.prevent_close();
+                let _ = window.emit("busy-close", ());
+            }
+        })
+        .run(tauri::generate_context!())
+        .expect("FastZip を起動できませんでした");
+}

@@ -1,0 +1,119 @@
+// node tests/ui.cjs, then open target/fastzip-check.html in Edge.
+// These tests use the production frontend and synthetic Tauri responses.
+const fs=require("node:fs");
+const html=fs.readFileSync("ui/index.html","utf8")
+  .replace("<head>",'<head><base href="../ui/">')
+  .replace('<html lang="ja">','<html lang="ja" data-motion="off">');
+const setup='<script>const sample="'+fs.readFileSync("ui/brand.png","base64")+'";</script>';
+function mock(){
+  const list=["写真/海.jpg","資料/4月.pdf","見積書.xlsx","はじめに.txt","ロゴ.png","2026年度_新製品リリースのお知らせ_配布資料.pdf","設定.json"];
+  window.jobs=[];window.pick=[];
+  window.__TAURI__={
+    event:{listen:async()=>{}},
+    webview:{getCurrentWebview:()=>({onDragDropEvent:async f=>window.drop=f})},
+    core:{invoke:async(name,args)=>{
+      if(name==="launch") return ["auto",[]];
+      if(name==="choose")return window.pick;
+      if(name==="browse"){
+        if(args.path.endsWith("bad.zip"))throw "破損しています";
+        return (args.path.endsWith("many.zip")?Array.from({length:500},(_,i)=>"image"+i+".jpg"):list)
+          .map((path,i)=>({path,size:path.endsWith(".png")?atob(sample).length:34567*(i+1),directory:false}));
+      }
+      if(name==="inspect")return args.paths.map(path=>({path,directory:false,size:124567}));
+      if(name==="preview"){
+        if((args.member||args.path).endsWith(".png"))return Uint8Array.from(atob(sample),c=>c.charCodeAt(0)).buffer;
+        return new TextEncoder().encode("配布資料について\n\nこのフォルダーには、製品の写真、ロゴ、説明資料が含まれています。\n\n■ 写真\n印刷用の画像は「写真」にあります。\n\n■ ロゴ\n背景が透明な PNG 形式です。\n\n更新日　2026年12月26日").buffer;
+      }
+      if(name==="process"){jobs.push(args);return {path:"C:/Test/out",items:1,bytes:1024,packed:512};}
+    }}
+  };
+}
+async function run(){
+  const tick=(n=20)=>new Promise(r=>setTimeout(r,n));
+  const send=async(...paths)=>{drop({payload:{type:"drop",paths}});await tick();};
+  const key=(el,key,extra={})=>el.dispatchEvent(new KeyboardEvent("keydown",{key,bubbles:true,cancelable:true,...extra}));
+  const row=name=>[...document.querySelectorAll(".member")].find(n=>n.title===name);
+  const filter=term=>{$("search").value=term;$("search").dispatchEvent(new Event("input"));};
+  const steps=[];
+  const ok=(value,title)=>{if(!value)throw new Error(title);steps.push(title);};
+  try{
+    await tick();
+    const mode=location.hash.slice(1);
+    await applyTheme(mode==="text"?"dark":"light");
+    if(mode==="empty")return;
+    await send("C:/Users/Test/Downloads/配布資料.zip");
+    ok($("viewer").hidden&&$("searchBox").hidden&&!$("outputDialog").open,"list first");
+    if(mode==="list")return;
+    row(mode==="text"?"はじめに.txt":"ロゴ.png").click();
+    if(mode==="output"){$("start").click();return;}
+    $("previewToggle").click();
+    ok(!$("viewer").hidden&&$("stage").offsetWidth>$("viewer").offsetWidth,"wide list");
+    if(!mode){
+      const width=$("stage").offsetWidth;
+      key($("splitter"),"ArrowLeft");
+      ok($("stage").offsetWidth<width,"adjust split");
+      key($("splitter"),"Home");
+    }
+    const area=$("previewArea");
+    if(!area.querySelector("img,pre"))await new Promise(resolve=>{
+      const observer=new MutationObserver(()=>{
+        if(area.querySelector("img,pre")){observer.disconnect();resolve();}
+      });
+      observer.observe(area,{childList:true});
+    });
+    if(mode)return;
+    ok($("previewArea").querySelector("img")?.naturalWidth>0,"image");
+    $("enlarge").click();$("larger").click();ok($("largePreview").open&&$("scale").textContent==="125%","zoom");
+    $("closePreview").click();await tick();
+    key(document.body,"f",{ctrlKey:true});ok(!$("searchBox").hidden,"search shortcut");
+    filter("no-result");ok(browser.selected()?.[0]==="ロゴ.png"&&$("itemsLabel").textContent.includes("表示外"),"filter");
+    $("unselect").click();key($("search"),"Enter",{ctrlKey:true});await tick();
+    ok(!jobs.length&&$("start").disabled,"zero results");
+    filter("");row("はじめに.txt").firstChild.click();await tick(180);
+    ok($("previewArea").querySelector("pre")?.textContent.includes("配布資料"),"utf8");
+    row("写真").click();ok(browser.selected()?.[0]==="はじめに.txt","navigate");
+    $("start").click();await tick();
+    ok(!jobs.length&&$("outputDialog").open&&$("scope").value==="normal","extract settings first");
+    $("dismissOutput").click();ok(!jobs.length&&!$("outputDialog").open,"cancel settings");
+    key(document.body,"Enter",{ctrlKey:true});
+    $("applyOutput").click();await tick();
+    ok(jobs.pop().selected.join()==="はじめに.txt","selective extraction");
+    $("returnArchive").click();await tick();
+    ok(row("海.jpg")&&!browser.selected(),"restore directory");
+    $("start").click();ok($("applyOutput").disabled,"no implicit full extraction");$("dismissOutput").click();
+    $("up").click();$("start").click();window.pick=["D:/old"];await choose("destination");
+    ok($("scope").value==="all"&&$("destination").title==="D:/old","all selected");
+    $("dismissOutput").click();ok(!unpack.destination,"restore output");
+    unpack.destination="D:/old";
+    $("closeArchive").click();$("pack").click();await send("C:/a/one.txt");await send("C:/x/test.zip");
+    ok(pack.items.length===2&&screen==="selection","zip added");
+    $("unpack").click();await send("C:/b/b.zip","C:/c/c.zip");
+    ok($("dialog").open&&pack.items.length===2&&current===unpack,"multiple zip rejected");
+    $("close").click();$("pack").click();
+    $("list").lastChild.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true}));$("extractArchive").click();await tick();
+    ok(jobs.pop().job.directory==="C:/x/","context output");
+    $("pack").click();$("clear").click();await send("C:/x/test.txt","D:/a/test.txt");
+    ok(!$("conflict").hidden&&$("packStart").disabled,"name collision");
+    $("clear").click();await send("C:/x/bad.zip");key(document.body,"Enter",{ctrlKey:true});await tick();
+    ok(!jobs.length&&$("start").disabled,"failed archive");
+    await send("C:/x/many.zip");$("archiveRows").focus();key($("archiveRows"),"End");key($("archiveRows")," ");
+    ok(document.activeElement===$("archiveRows")&&browser.selected().length===1,"virtual focus");
+    key($("archiveRows"),"a",{ctrlKey:true});ok(browser.selected().length===500,"select all");
+    $("unselect").click();key($("archiveRows"),"Enter",{ctrlKey:true,isComposing:true});
+    ok(!jobs.length,"ime");
+    $("pack").click();await send("C:/a/test.txt");$("list").querySelector(".sourceName").click();await tick(200);
+    ok($("largePreview").open&&$("previewArea").querySelector("pre"),"source preview");
+    $("closePreview").click();
+    $("packStart").click();ok($("outputDialog").open&&!$("compression").hidden,"compression options");
+    $("formats").children[1].click();$("level").children[2].click();
+    $("applyOutput").click();await tick();const job=jobs.pop().job;
+    ok(job.format==="7z"&&job.level===9,"confirmed settings");
+    document.body.innerHTML='<pre id="audit"></pre>';
+    $("audit").textContent="PASS "+steps.length+" "+steps.join(", ");
+  }catch(e){
+    document.body.innerHTML='<pre id="audit"></pre>';
+    $("audit").textContent="FAIL "+steps.join(", ")+" "+e.stack;
+  }
+}
+fs.mkdirSync("target",{recursive:true});
+fs.writeFileSync("target/fastzip-check.html",html.replace("<head>","<head>"+setup+"<script>("+mock+")();</script>").replace("</body>",'<script>addEventListener("load",'+run+');</script></body>'));

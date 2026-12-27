@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FastZip</title>
+  <link rel="stylesheet" href="system.css">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="browser.css">
+  <link rel="stylesheet" href="preview.css">
+  <script src="archive.js" defer></script>
+  <script src="system.js" defer></script>
+  <script src="browser.js" defer></script>
+  <script src="preview.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="brand inline"><img width="36" height="36" src="brand.png" alt="">FastZip</div>
+  <nav class="tabs" aria-label="操作">
+    <button id="pack" aria-pressed="true"><i data-icon="pack"></i>圧縮</button>
+    <button id="unpack" aria-pressed="false" title="書庫を開く・展開"><i data-icon="unpack"></i>書庫を開く</button>
+  </nav>
+  <div class="inline tools">
+    <button id="moreTools" class="icon" aria-label="その他" title="その他" popovertarget="toolsMenu"><i data-icon="dots"></i></button>
+  </div>
+</header>
+<div popover id="toolsMenu" aria-label="その他">
+  <button id="other" hidden><i data-icon="folder"></i>別の書庫を開く</button>
+  <button id="closeArchive" hidden><i data-icon="x"></i>書庫を閉じる</button>
+  <button id="history"><i data-icon="history"></i>今回の履歴</button>
+  <button id="theme"><i data-icon="system"></i>テーマ<i data-icon="right"></i></button>
+  <button id="integration"><i data-icon="settings"></i>Windows 連携</button>
+  <button id="help"><i data-icon="help"></i>使い方</button>
+</div>
+<div popover id="schemes" role="group" aria-label="テーマ">
+  <h3>テーマ</h3>
+  <button data-scheme="system"><i data-icon="system"></i>Windows に合わせる<i data-icon="check"></i></button>
+  <button data-scheme="light"><i data-icon="light"></i>ライト<i data-icon="check"></i></button>
+  <button data-scheme="dark"><i data-icon="dark"></i>ダーク<i data-icon="check"></i></button>
+</div>
+<main>
+  <section class="panel" id="stage" data-pose="rest" aria-label="ファイル">
+    <div id="empty">
+      <div id="art" data-archive></div>
+      <h1 id="title">ここにドロップ</h1>
+      <p id="hint">ファイルやフォルダーをまとめて圧縮できます</p>
+      <div class="inline buttons">
+        <button id="files" class="primary"><i data-icon="filePlus"></i><span>ファイルを選択</span></button>
+        <button id="folders" class="secondary"><i data-icon="folder"></i>フォルダーを選択</button>
+      </div>
+    </div>
+    <div id="selection" class="appear" hidden>
+      <div class="inline toolbar">
+        <h2 id="count"></h2>
+        <button id="add"><i data-icon="filePlus"></i>ファイル</button>
+        <button id="addFolder"><i data-icon="folderPlus"></i>フォルダー</button>
+        <button id="clear" title="すべて一覧から外す">クリア</button>
+        <button class="primary" id="packStart" aria-haspopup="dialog">圧縮</button>
+      </div>
+      <ul id="list"></ul>
+      <p id="conflict" hidden role="alert">同名の項目があります。重複する項目を外してください。</p>
+      <div id="summary" class="inline"><span id="total"></span><span id="more">ドロップで追加</span></div>
+    </div>
+    <div id="browser" class="appear" hidden>
+      <div class="inline toolbar">
+        <button class="icon" id="up" hidden title="1つ上の階層へ" aria-label="1つ上の階層へ"><i data-icon="arrow"></i></button>
+        <button class="ellipsis" id="root" title="書庫の先頭へ"><i data-icon="archive"></i><span class="ellipsis"></span></button>
+        <button class="icon" id="find" title="検索 (Ctrl+F)" aria-label="検索" aria-controls="searchBox" aria-expanded="false"><i data-icon="search"></i></button>
+        <button id="previewToggle" aria-pressed="false" title="プレビューを切り替え" aria-label="プレビュー" aria-controls="viewer"><i data-icon="pane"></i><span>プレビュー</span></button>
+        <button class="primary" id="start" disabled aria-haspopup="dialog"><i data-icon="unpack"></i>展開</button>
+      </div>
+      <div class="entry" id="searchBox" hidden>
+        <i data-icon="search"></i>
+        <input id="search" type="search" placeholder="この階層で検索" aria-label="この階層で検索">
+        <button class="icon" id="hideSearch" aria-label="検索を閉じる"><i data-icon="x"></i></button>
+      </div>
+      <div class="columns inline">
+        <input type="checkbox" id="all" aria-label="表示中の項目をすべて選択">
+        <button id="sortName">名前 ↑</button><button id="sortSize">サイズ</button>
+      </div>
+      <div id="archiveRows" tabindex="0" role="listbox" aria-multiselectable="true" aria-label="書庫の内容"></div>
+      <p id="emptyArchive" role="status"></p>
+      <div class="inline" id="archiveSummary"><span id="itemsLabel" aria-live="polite"></span><button id="unselect">選択を解除</button></div>
+    </div>
+    <div id="archiveMenu" popover>
+      <button id="showArchive"><i data-icon="archive"></i>中身を表示</button>
+      <button id="extractArchive"><i data-icon="unpack"></i>書庫と同じ場所に展開</button>
+      <button id="chooseExtract"><i data-icon="folder"></i>展開先を指定…</button>
+    </div>
+    <div id="entryMenu" popover>
+      <button id="takeSelected"><i data-icon="unpack"></i>選択した項目を展開</button>
+      <button id="takeAll"><i data-icon="archive"></i>すべて展開</button>
+    </div>
+    <div id="working" class="appear" hidden>
+      <div class="status-icon"><i data-icon="pack"></i></div>
+      <h1 id="state"></h1>
+      <p class="ellipsis" id="current"></p>
+      <div class="track pending" id="bar" role="progressbar" aria-label="進捗"></div>
+      <p id="stat"></p>
+      <button id="cancel" class="secondary">キャンセル</button>
+    </div>
+    <div id="done" class="appear" hidden role="status">
+      <div class="status-icon confirm"><i data-icon="check"></i></div>
+      <h1 id="success"></h1>
+      <strong class="ellipsis" id="result"></strong>
+      <p id="resultPath"></p>
+      <p id="details"></p>
+      <button class="secondary" id="reveal"><i data-icon="folder"></i>フォルダーを開く</button>
+      <button id="viewResult"><i data-icon="archive"></i>書庫の中身を表示</button>
+      <button id="returnArchive" hidden><i data-icon="archive"></i>書庫に戻る</button>
+      <button id="again" class="primary"><i data-icon="plus"></i>次のファイルを選ぶ</button>
+    </div>
+    <div id="drop" hidden><i data-icon="plus"></i>ここにドロップ</div>
+  </section>
+  <div id="splitter" role="separator" aria-label="一覧の幅" aria-orientation="vertical" tabindex="0" title="ドラッグで幅を調整・ダブルクリックでリセット" hidden></div>
+  <aside class="panel" id="viewer" hidden aria-label="プレビュー">
+    <div id="previewContent">
+      <div class="toolbar inline"><h2>プレビュー</h2>
+        <button id="smaller" class="icon" title="縮小" aria-label="縮小"><i data-icon="minus"></i></button>
+        <button id="scale" title="表示倍率をリセット">100%</button>
+        <button id="larger" class="icon" title="拡大" aria-label="拡大"><i data-icon="plus"></i></button>
+        <button id="enlarge" class="icon" title="大きく表示" aria-label="大きく表示"><i data-icon="expand"></i></button>
+        <button id="closePreview" class="icon" title="閉じる" aria-label="閉じる"><i data-icon="x"></i></button>
+      </div>
+      <div id="previewArea" tabindex="0" aria-label="ファイルの内容"></div>
+      <div id="previewDetails">
+        <strong id="previewName"></strong><p id="previewMeta"></p>
+        <div id="stepper" class="inline"><button id="previous" title="前へ"><i data-icon="right"></i>前へ</button><span id="position"></span><button id="next">次へ<i data-icon="right"></i></button></div>
+      </div>
+    </div>
+  </aside>
+</main>
+<dialog id="largePreview" aria-label="拡大プレビュー"></dialog>
+<dialog id="outputDialog" aria-labelledby="optionsTitle">
+    <div id="options">
+      <div class="inline section-title">
+        <h2 id="optionsTitle" tabindex="-1" autofocus>圧縮設定</h2>
+        <button class="icon" id="defaults" title="設定を初期値に戻す" aria-label="設定を初期値に戻す"><i data-icon="reset"></i></button>
+      </div>
+      <div id="scopeSetting" class="setting">
+        <label for="scope">展開する項目</label>
+        <div class="select"><select id="scope"><option value="normal"></option><option value="all"></option></select><i data-icon="down"></i></div>
+      </div>
+      <div id="compression">
+        <div class="setting">
+          <h3>圧縮形式</h3>
+          <div id="formats" class="segments" role="group" aria-label="圧縮形式">
+            <button aria-pressed="true" data-format="zip"><i data-icon="zip"></i>ZIP</button>
+            <button aria-pressed="false" data-format="7z"><i data-icon="zip"></i>7z</button>
+            <button aria-pressed="false" data-format="tar.gz"><i data-icon="zip"></i>tar.gz</button>
+          </div>
+        </div>
+        <div class="setting">
+          <h3>圧縮レベル</h3>
+          <div class="segments" id="level" role="group" aria-label="圧縮レベル">
+            <button data-level="1" aria-pressed="false">高速</button>
+            <button data-level="6" aria-pressed="true">標準</button>
+            <button data-level="9" aria-pressed="false">高圧縮</button>
+          </div>
+        </div>
+      </div>
+      <div class="setting">
+        <label id="nameLabel" for="name">ファイル名</label>
+        <div class="entry"><input id="name" placeholder="自動で設定" maxlength="236" spellcheck="false"><span id="suffix">.zip</span></div>
+      </div>
+      <div class="setting">
+        <label id="destLabel" for="destination">保存先</label>
+        <div class="inline">
+          <button id="destination" class="entry"><i data-icon="folder"></i><span>元のファイルと同じ場所</span><i data-icon="right"></i></button>
+          <button id="reset" hidden class="icon" title="元の場所に戻す" aria-label="元の場所に戻す"><i data-icon="reset"></i></button>
+        </div>
+      </div>
+      <p id="explain" hidden>同名のフォルダーがある場合は連番を付けます。</p>
+      <label class="toggle">完了後にフォルダーを開く<input type="checkbox" id="autoOpen" role="switch"></label>
+    </div>
+    <div id="actions" class="inline">
+      <button id="dismissOutput" class="secondary">キャンセル</button>
+      <button id="applyOutput" class="primary">展開する</button>
+    </div>
+</dialog>
+<div id="notice" role="status" hidden></div>
+<div id="announce" role="status"></div>
+<dialog id="dialog" aria-labelledby="dialogTitle">
+  <div class="inline toolbar"><h2 id="dialogTitle"></h2><button class="icon" id="close" aria-label="閉じる"><i data-icon="x"></i></button></div>
+  <div id="message"></div>
+  <div id="stopPanel" hidden><p>処理を中止しますか？</p><div class="inline"><button id="keepGoing" class="secondary">続ける</button><button id="stopJob" class="primary">中止する</button></div></div>
+  <div id="windows" hidden>
+    <label class="toggle">右クリックメニューに追加<input type="checkbox" id="menu" role="switch"></label>
+    <p>書庫を右クリックして中身を表示するか、同じ場所の新しいフォルダーにすぐ展開できます。ファイルやフォルダーは ZIP に圧縮できます。対象は1項目です。Windows 11 では「その他のオプションを確認」に表示される場合があります。</p>
+    <label class="toggle">既定のアプリの候補に登録<input type="checkbox" id="candidate" role="switch"></label>
+    <p>ZIP・7z・tgz を開いたときに中身を表示するには、Windows の設定で FastZip を選んでください。既定のアプリは自動では変わりません。</p>
+    <button class="secondary" id="defaultApps">既定のアプリを設定<i data-icon="arrow"></i></button>
+    <p class="note">現在のユーザーだけに適用されます。FastZip.exe を移動する前に設定をオフにしてください。</p>
+  </div>
+  <div id="guide" hidden>
+    <h3>圧縮する</h3><p>ファイルを追加して「圧縮」を押し、形式と保存先を確認して「圧縮する」を押します。</p>
+    <h3>プレビュー</h3><p>書庫の一覧で「プレビュー」を押すと右側に表示されます。境界をドラッグして幅を調整できます。ダブルクリックか Enter で大きく表示し、Esc で戻ります。</p>
+    <h3>書庫を開く・展開する</h3><p>「書庫を開く」で ZIP・7z・tar.gz（.tgz）を開き、「展開」で対象と展開先を確認します。チェックした項目は検索・階層移動後も残ります。</p>
+    <h3>エクスプローラーから使う</h3><p>右上の「…」から「Windows 連携」を開くと、右クリックメニューを追加できます。</p>
+    <h3>ショートカット</h3><p>Ctrl + O でファイル選択、Ctrl + F で書庫内検索、Ctrl + Enter で圧縮・展開設定を開きます。</p>
+    <p class="note">履歴はアプリの終了時に消えます。暗号化書庫やリンクの展開には対応していません。1回の上限は合計64 GiB、10万項目です。</p>
+  </div>
+  <ul id="recent" hidden></ul>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,420 @@
+"use strict";
+const $ = id => document.getElementById(id);
+const { icon, select, meter } = FZ;
+const { core:{invoke}, event:{listen}, webview:{getCurrentWebview} } = window.__TAURI__;
+const basename = path => path.split(/[\\/]/).pop();
+const parent = path => path.slice(0, Math.max(path.lastIndexOf("/"),path.lastIndexOf("\\"))+1);
+const archive = /\.(zip|7z|tar\.gz|tgz)$/i;
+const isArchive = files => files.length===1 && !files[0].directory && archive.test(files[0].path);
+const records = [];
+const draft = () => ({ items:[], name:"", destination:"", autoOpen:false });
+const pack = draft(), unpack = draft();
+const preview=createPreview(),browser=createArchiveView();
+let current=pack, format="zip", level=6, screen="empty", picking=false, resultFolder="";
+const extracting = () => current===unpack;
+const busy = () => screen==="working";
+
+function size(bytes){
+  const n=Math.min(3,Math.floor(Math.log2(Math.max(1,bytes))/10));
+  return (bytes/1024**n).toLocaleString("ja-JP",{maximumFractionDigits:n?1:0})+" "+["B","KiB","MiB","GiB"][n];
+}
+function dialog(title,text="",panel="message"){
+  $("dialogTitle").textContent=title;
+  $("message").textContent=text;
+  for(const id of ["guide","message","recent","windows","stopPanel"]) $(id).hidden=id!==panel;
+  if(!$("dialog").open) $("dialog").showModal();
+}
+const error=e=>dialog("処理を完了できませんでした",String(e));
+const openFolder=path=>invoke("open_folder",{path}).catch(error);
+$("toolsMenu").addEventListener("click",e=>{
+  if(e.target.closest("button"))$("toolsMenu").hidePopover();
+},true);
+$("theme").onclick=()=>$("schemes").showPopover();
+$("help").onclick=()=>dialog("FastZip の使い方","","guide");
+$("close").onclick=()=>$("dialog").close();
+$("history").onclick=()=>{
+  if(!records.length) return dialog("今回の履歴","完了した圧縮・展開の履歴がここに表示されます。");
+  $("recent").replaceChildren(...records.map(r=>
+    row(r.path,r.extract?"unpack":"pack",r.when,"folder","フォルダーを開く",()=>openFolder(r.folder))));
+  dialog("今回の履歴","","recent");
+};
+$("reveal").onclick=()=>openFolder(resultFolder);
+$("viewResult").onclick=()=>add([records[0].path],true).catch(error);
+$("returnArchive").onclick=()=>{render();$("archiveRows").focus();};
+$("keepGoing").onclick=()=>$("dialog").close();
+$("stopJob").onclick=()=>{$("dialog").close();$("cancel").click();};
+let noticeTimer;
+function notice(message){
+  clearTimeout(noticeTimer);
+  $("notice").hidden=false;
+  $("notice").textContent=message;
+  noticeTimer=setTimeout(()=>$("notice").hidden=true,3400);
+}
+
+async function integration(option=null,enabled=null){
+  $("menu").disabled=$("candidate").disabled=true;
+  try {
+    const state=await invoke("integration",{option,enabled});
+    $("menu").checked=state.menu;
+    $("candidate").checked=state.candidate;
+    $("defaultApps").disabled=!state.candidate;
+  } finally {
+    $("menu").disabled=$("candidate").disabled=false;
+  }
+}
+$("integration").onclick=async()=>{
+  try {await integration();dialog("Windows 連携","","windows");}
+  catch(e){error(e);}
+};
+for(const key of ["menu","candidate"]) $(key).onchange=e=>integration(key,e.target.checked).catch(error);
+$("defaultApps").onclick=()=>invoke("default_apps").catch(error);
+
+async function applyTheme(value){
+  const mode=["light","dark"].includes(value)?value:"system";
+  FZ.theme(mode);
+  icon($("theme").firstElementChild,mode);
+  $("schemes").hidePopover();
+  await invoke("set_theme",{mode});
+  localStorage.setItem("fastzip.theme",mode);
+}
+document.querySelectorAll("[data-scheme]").forEach(b=>b.onclick=()=>applyTheme(b.dataset.scheme).catch(error));
+
+function row(path,symbol,info,action,label,click){
+  const li=document.createElement("li");
+  const name=document.createElement("span");
+  name.textContent=basename(path);
+  name.title=path;
+  const description=document.createElement("small");
+  description.textContent=info;
+  const button=document.createElement("button");
+  button.className="icon";
+  button.title=label;
+  button.setAttribute("aria-label",label+" "+name.textContent);
+  button.onclick=click;
+  const glyph=document.createElement("i");
+  icon(glyph,action);
+  button.append(glyph);
+  const mark=document.createElement("i");
+  icon(mark,symbol);
+  li.append(mark,name,description,button);
+  return li;
+}
+function suggest(){
+  const first=current.items[0];
+  if(!first) return "";
+  const name=basename(first.path);
+  if(extracting()) return name.replace(archive,"") || "展開";
+  if(current.items.length>1) return "Archive";
+  return first.directory?name:name.replace(/(?!^)\.[^.]+$/,"") || "Archive";
+}
+function list(){
+  const items=current.items;
+  const names=new Set(), conflicts=new Set();
+  for(const f of items){
+    const key=basename(f.path).toLowerCase();
+    if(names.has(key))conflicts.add(key);
+    names.add(key);
+  }
+  $("conflict").hidden=!conflicts.size;
+  $("packStart").disabled=!!conflicts.size;
+  $("count").textContent=items.length.toLocaleString()+" 項目";
+  $("total").textContent=items.some(f=>f.directory)?"フォルダーを含む "+items.length+" 項目":
+    "合計 "+size(items.reduce((sum,f)=>sum+f.size,0));
+  $("list").replaceChildren(...items.map((f,i)=>{
+    const li=row(f.path,f.directory?"folder":isArchive([f])?"archive":"file",
+      f.directory?"フォルダー":size(f.size),"x","一覧から外す",()=>{
+        items.splice(i,1);
+        if(!items.length) current.name="";
+        render();
+      });
+    FZ.fileIcon(li.firstChild,basename(f.path),f.directory);
+    const label=li.querySelector("span"),name=document.createElement(f.directory?"div":"button");
+    name.className="sourceName";
+    const title=document.createElement("strong"),dir=document.createElement("small");
+    title.textContent=basename(f.path);
+    dir.textContent=parent(f.path);
+    name.append(title,dir);
+    name.title=f.path;
+    if(conflicts.has(title.textContent.toLowerCase()))li.classList.add("duplicate");
+    label.replaceWith(name);
+    if(!f.directory)name.onclick=()=>preview.openFile(f);
+    if(isArchive([f])){
+      name.classList.add("can-open");
+      name.title="書庫の中身を表示　"+f.path;
+      name.onclick=()=>openArchive(f);
+      li.oncontextmenu=e=>{
+        e.preventDefault();
+        const menu=$("archiveMenu");
+        $("showArchive").onclick=()=>{menu.hidePopover();openArchive(f);};
+        $("chooseExtract").onclick=()=>{
+          menu.hidePopover();openArchive(f);configure("all");
+        };
+        $("extractArchive").onclick=()=>{
+          menu.hidePopover();
+          if(busy() || picking) return;
+          browser.reset();
+          current=unpack;
+          current.items=[f];
+          current.name="";
+          current.destination="";
+          screen="browser";
+          start("quick");
+        };
+        showContextMenu(menu,e);
+      };
+    }
+    return li;
+  }));
+}
+function openArchive(file){
+  browser.reset();
+  current=unpack;
+  current.items=[file];
+  current.name="";
+  render();
+}
+function pose(drag=false){
+  $("stage").dataset.pose=drag?"ready":extracting()?"open":"rest";
+  $("title").textContent=drag?"ここで離してください":extracting()?"書庫をドロップ":"ファイルをドロップ";
+  $("drop").hidden=!drag || screen==="empty";
+}
+function settings(){
+  const ext=extracting();
+  const {destination,items,name,autoOpen}=current;
+  $("optionsTitle").textContent=ext?"展開設定":"圧縮設定";
+  $("compression").hidden=ext;
+  $("explain").hidden=!ext;
+  $("nameLabel").textContent=ext?"フォルダー名":"ファイル名";
+  $("name").value=name || suggest();
+  $("suffix").textContent=ext?"":"."+format;
+  $("destLabel").textContent=ext?"展開先":"保存先";
+  $("destination").querySelector("span").textContent=destination || (items.length?parent(items[0].path):"元のファイルと同じ場所");
+  $("destination").title=destination || (items.length?parent(items[0].path):"保存先を変更");
+  $("reset").hidden=!destination;
+  $("autoOpen").checked=autoOpen;
+  select($("formats"),document.querySelector('[data-format="'+format+'"]'));
+  select($("level"),document.querySelector('[data-level="'+level+'"]'));
+}
+let previousOptions=null;
+function configure(scope="normal"){
+  if(picking||busy()||document.querySelector("dialog[open]"))return;
+  if(screen!=="browser"&&screen!=="selection")return;
+  if(extracting() ? !browser.canConfigure() : $("packStart").disabled)return;
+  previousOptions={name:current.name,destination:current.destination,autoOpen:current.autoOpen,format,level};
+  settings();
+  $("scopeSetting").hidden=!extracting();
+  $("applyOutput").textContent=extracting()?"展開する":"圧縮する";
+  if(extracting())browser.scope(scope);
+  $("outputDialog").showModal();
+}
+function discardOptions(){
+  if(!previousOptions)return;
+  const {format:oldFormat,level:oldLevel,...draft}=previousOptions;
+  Object.assign(current,draft);
+  format=oldFormat;level=oldLevel;previousOptions=null;
+  $("outputDialog").close();
+}
+$("dismissOutput").onclick=discardOptions;
+$("outputDialog").oncancel=discardOptions;
+$("applyOutput").onclick=()=>{
+  if(!$("outputDialog").open||picking||$("applyOutput").disabled)return;
+  if(!extracting()&&$("name").value.trim().toLowerCase()==="."+format){
+    $("name").focus();return;
+  }
+  const scope=extracting()?$("scope").value:"normal";
+  previousOptions=null;
+  $("outputDialog").close();
+  start(scope);
+};
+function render(next=current.items.length?(extracting()?"browser":"selection"):"empty"){
+  if(screen==="browser"&&next!=="browser")browser.leave();
+  $("archiveMenu").hidePopover();
+  $("entryMenu").hidePopover();
+  screen=next;
+  $("other").hidden=$("closeArchive").hidden=screen!=="browser";
+  const ext=extracting(), done=screen==="done";
+  for(const id of ["selection","browser","empty","working","done"]) $(id).hidden=screen!==id;
+  $("pack").setAttribute("aria-pressed",String(!ext));
+  $("unpack").setAttribute("aria-pressed",String(ext));
+  $("pack").disabled=$("unpack").disabled=busy();
+  $("hint").textContent=ext?"ZIP・7z・tar.gz の中身を表示します":"フォルダーや複数のファイルもまとめて圧縮できます";
+  $("files").querySelector("span").textContent=ext?"書庫を開く":"ファイルを選択";
+  $("folders").hidden=$("addFolder").hidden=$("add").hidden=$("more").hidden=ext;
+  $("start").disabled=true;
+  $("applyOutput").disabled=false;
+  pose();
+  if(screen==="selection") list();
+  else $("list").replaceChildren();
+  if(screen==="browser") browser.show(current.items[0].path).catch(error);
+}
+$("name").oninput=()=>{current.name=$("name").value;};
+$("autoOpen").onchange=()=>current.autoOpen=$("autoOpen").checked;
+function clear(){
+  if(extracting()) browser.reset();
+  current.items=[];
+  current.name="";
+  render();
+}
+$("clear").onclick=clear;
+$("again").onclick=()=>{clear();$("files").click();};
+$("closeArchive").onclick=clear;
+$("other").onclick=()=>choose("archive");
+$("defaults").onclick=()=>{
+  if(!extracting()) {format="zip"; level=6;}
+  current.name="";
+  current.destination="";
+  current.autoOpen=false;
+  settings();
+};
+function changeMode(target){
+  if(busy() || picking) return;
+  if(current===target){
+    if(screen==="done") clear();
+    return;
+  }
+  if(target===unpack && !target.items.length && isArchive(current.items)) target.items=[...current.items];
+  current=target;
+  render();
+}
+$("pack").onclick=()=>changeMode(pack);
+$("unpack").onclick=()=>{
+  if(extracting()&&screen==="browser")choose("archive");
+  else changeMode(unpack);
+};
+for(const b of $("level").children) b.onclick=()=>{
+  level=Number(b.dataset.level);
+  select($("level"),b);
+};
+for(const b of $("formats").children) b.onclick=()=>{
+  format=b.dataset.format;
+  settings();
+};
+
+async function add(paths,auto=false,quick=false){
+  if(!paths.length) return;
+  const fresh=await invoke("inspect",{paths});
+  if(!fresh.length || busy()) return;
+  const single=isArchive(fresh);
+  if(auto) current=single?unpack:pack;
+  if(extracting()) {
+    if(!single) return dialog("書庫を選択してください","ZIP、7z、tar.gz の書庫を1つ選んでください。");
+    browser.reset();
+    if(current.items.length) current.name="";
+    current.items=fresh;
+  } else {
+    const unique=new Map(current.items.map(f=>[f.path.toLowerCase(),f]));
+    fresh.forEach(f=>unique.set(f.path.toLowerCase(),f));
+    current.items=[...unique.values()];
+  }
+  if(quick){
+    screen=extracting()?"browser":"selection";
+    return start("quick");
+  }
+  render();
+}
+async function choose(kind){
+  if(busy() || picking) return;
+  picking=true;
+  try {
+    const paths=await invoke("choose",{kind});
+    if(!paths.length) return;
+    if(kind==="destination"){
+      current.destination=paths[0];
+      settings();
+    } else await add(paths,kind==="file" && !current.items.length);
+  } catch(e) {error(e);} finally {picking=false;}
+}
+$("files").onclick=$("add").onclick=()=>choose(extracting()?"archive":"file");
+$("folders").onclick=$("addFolder").onclick=()=>choose("folder");
+$("destination").onclick=()=>choose("destination");
+$("reset").onclick=()=>{current.destination="";settings();};
+
+function progress(p){
+  if(!busy()) return;
+  $("current").textContent=p.name;
+  const pct=p.total?Math.min(99,Math.floor(p.bytes/p.total*100)):null;
+  meter($("bar"),pct);
+  $("stat").textContent=p.items.toLocaleString()+" 項目　"+size(p.bytes)+(pct===null?"":" / "+size(p.total)+"　"+pct+"%");
+}
+
+async function start(scope="normal"){
+  if((screen!=="selection" && screen!=="browser") || picking || document.querySelector("dialog[open]")) return;
+  if(scope==="normal"&&(extracting()?$("start").disabled:$("packStart").disabled))return;
+  const ext=extracting();
+  const selected=ext&&scope==="normal"?browser.selected():null;
+  if(ext)browser.stopIfLoading();
+  let name=current.name.trim() || suggest();
+  if(!ext && name.toLowerCase().endsWith("."+format)) name=name.slice(0,-1-format.length);
+  if(!name) { $("name").focus(); return; }
+  const job={inputs:current.items.map(f=>f.path),directory:current.destination||parent(current.items[0].path),
+    name,format:ext?null:format,level};
+  $("cancel").disabled=false;
+  $("state").textContent=ext?"展開しています":"圧縮しています";
+  $("announce").textContent=$("state").textContent;
+  icon($("working").querySelector("i"),ext?"unpack":"pack");
+  render("working");
+  progress({name:"準備中…",items:0,bytes:0,total:0});
+  try {
+    const started=performance.now();
+    const result=await invoke("process",{job,selected});
+    const elapsed=performance.now()-started;
+    if(ext&&selected)browser.clear();
+    else if(ext)browser.reset();
+    $("returnArchive").hidden=!selected;
+    $("viewResult").hidden=ext;
+    resultFolder=ext?result.path:parent(result.path);
+    records.unshift({path:result.path,extract:ext,folder:resultFolder,when:new Date().toLocaleTimeString("ja-JP")});
+    records.length=Math.min(records.length,50);
+    $("success").textContent=ext?"展開が完了しました":"圧縮が完了しました";
+    $("result").textContent=basename(result.path);
+    $("result").title=result.path;
+    $("resultPath").textContent=result.path;
+    const from=ext?result.packed:result.bytes;
+    const to=ext?result.bytes:result.packed;
+    const amounts=selected?size(to):size(from)+" → "+size(to);
+    const duration=elapsed<1000?Math.ceil(elapsed)+" ms":(elapsed/1000).toFixed(2)+" 秒";
+    $("details").textContent=result.items.toLocaleString()+" 項目　"+amounts+"　"+duration;
+    if(!selected){current.items=[];current.name="";}
+    render("done");
+    if(current.autoOpen) openFolder(resultFolder);
+  } catch(e) {
+    render();
+    if(e!=="cancelled")error(e);
+    else notice("処理をキャンセルしました");
+  } finally {
+    if(!$("stopPanel").hidden&&$("dialog").open)$("dialog").close();
+    $("announce").textContent="";
+  }
+}
+$("start").onclick=$("packStart").onclick=()=>configure();
+$("cancel").onclick=()=>{
+  $("cancel").disabled=true;
+  $("state").textContent="キャンセルしています";
+  invoke("cancel").catch(error);
+};
+document.addEventListener("keydown",e=>{
+  if(busy() || e.isComposing || document.querySelector("dialog[open],:popover-open") || !e.ctrlKey) return;
+  if(e.key.toLowerCase()==="o"){ e.preventDefault(); $("files").click(); }
+  if(e.key==="Enter"&&(screen==="browser"||screen==="selection")){
+    e.preventDefault();
+    $(extracting()?"start":"packStart").click();
+  }
+});
+render();
+applyTheme(localStorage.getItem("fastzip.theme")).catch(error);
+async function init(){
+  await listen("progress",e=>progress(e.payload));
+  await listen("busy-close",()=>{if(busy())dialog("処理中です","","stopPanel");});
+  await getCurrentWebview().onDragDropEvent(({payload:p})=>{
+    if(busy() || picking || document.querySelector("dialog[open]")) { pose(); return; }
+    if(p.type==="over") return;
+    document.documentElement.dataset.input="pointer";
+    pose(p.type==="enter");
+    if(p.type==="drop") add(p.paths,current===pack&&!pack.items.length).catch(error);
+  });
+  const [action,paths]=await invoke("launch");
+  if(action==="extract" || action==="open") current=unpack;
+  if(action==="zip") level=1;
+  await add(paths,action==="auto",action==="extract" || action==="zip");
+}
+init().catch(error);

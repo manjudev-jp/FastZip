@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FastZip — デザインシステム</title>
+  <link rel="stylesheet" href="../ui/system.css">
+  <link rel="stylesheet" href="gallery.css">
+  <script src="../ui/archive.js" defer></script>
+  <script src="../ui/system.js" defer></script>
+  <script src="gallery.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>FastZip <span>デザインシステム</span></h1>
+  <div class="segments" aria-label="テーマ" role="group">
+    <button data-scheme="system" aria-pressed="true">自動</button>
+    <button data-scheme="light">ライト</button>
+    <button data-scheme="dark">ダーク</button>
+  </div>
+</header>
+<main>
+  <section class="panel feature">
+    <div class="scene" data-archive data-pose="rest"></div>
+    <div>
+      <h2>書庫の動き</h2>
+      <p>モードやドラッグ操作に合わせて、書庫の各層が開閉します。</p>
+      <div class="segments" aria-label="書庫の状態" role="group">
+        <button data-state="rest" aria-pressed="true">圧縮</button>
+        <button data-state="open">展開</button>
+        <button data-state="ready">ドラッグ中</button>
+      </div>
+      <label class="toggle">動きを減らす<input type="checkbox" id="reduce"></label>
+      <small id="preference"></small>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>操作部品</h2>
+    <nav class="tabs" aria-label="モードの見本">
+      <button aria-pressed="true" data-state="rest"><i data-icon="pack"></i>圧縮</button>
+      <button aria-pressed="false" data-state="open"><i data-icon="unpack"></i>展開</button>
+    </nav>
+    <div class="segments" role="group" id="formats" aria-label="圧縮形式">
+      <button aria-pressed="true" data-format="zip"><i data-icon="zip"></i>ZIP</button><button aria-pressed="false" data-format="7z"><i data-icon="zip"></i>7z</button><button aria-pressed="false" data-format="tar.gz"><i data-icon="zip"></i>tar.gz</button>
+    </div>
+    <div class="entry"><input aria-label="名前" value="アーカイブ"><span id="ext">.zip</span></div>
+    <div class="inline">
+      <button class="primary" id="play"><i data-icon="arrow"></i>処理の見本を再生</button>
+      <button class="secondary" id="clear">リセット</button>
+    </div>
+    <div class="track" role="progressbar" aria-label="進捗"></div>
+    <div class="inline status" role="status"><div class="status-icon confirm" hidden><i data-icon="check"></i></div><span id="status">待機中</span></div>
+  </section>
+  <section class="panel">
+    <h2>色と役割</h2>
+    <div id="colors"></div>
+  </section>
+  <section class="panel">
+    <h2>動きの速さ</h2>
+    <dl id="timing"></dl>
+    <p>キーボード操作と Windows の「アニメーション効果」がオフの場合は、動きを省略します。</p>
+  </section>
+  <section class="panel">
+    <h2>文字と余白</h2>
+    <h1>圧縮が完了しました</h1>
+    <p>本文は14px、補足は12px。4pxを基準に間隔を取ります。</p>
+    <small>Segoe UI Variable / Noto Sans JP / Yu Gothic UI</small>
+  </section>
+</main>
+<footer>FastZip　·　Windows 11　/　<a href="https://fluent2.microsoft.design/motion/">Fluent 2 モーション指針</a></footer>
+</body>
+</html>
