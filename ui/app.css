@@ -22,10 +22,23 @@ main:has(#viewer:not([hidden])) {grid-template-columns:minmax(0,var(--list,.66fr
 #stage {container-type:inline-size}
 #stage,#viewer {border:none;border-radius:0}
 #splitter {background:var(--canvas);border-inline:1px solid var(--line)}
-#outputDialog {padding:20px 24px;width:min(520px,94vw);max-height:94vh;--space:16px}
+#outputDialog {padding:0;width:min(548px,94vw);max-height:94vh;--space:18px}
 #outputDialog .entry,dialog select {background:var(--raised)}
-#outputDialog .section-title {padding:0;border:0}
-#outputDialog #suffix {background:var(--well);padding:4px 11px;margin-right:-11px;border-radius:0 6px 6px 0}
+#outputDialog .section-title {padding:0 0 14px;margin:0 0 18px}
+#optionsTitle {font-size:19px}
+#options {padding:20px 24px 0}
+#outputDialog .setting {display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;column-gap:12px}
+#outputDialog .setting :is(h3,label) {font-weight:500;margin:0}
+#outputDialog .toggle,#explain {margin-left:122px}
+#destination span {flex:1;text-align:left}
+#outputDialog #actions {padding:16px 24px;background:var(--canvas);border-top:1px solid var(--line)}
+#outputDialog #actions button {height:36px;min-width:100px}
+@media(max-width:520px){
+  #outputDialog .setting {display:block}
+  #outputDialog .setting :is(h3,label) {margin-bottom:4px}
+  #outputDialog .toggle,#explain {margin-left:0}
+}
+#outputDialog #suffix {background:var(--well);padding:6px 11px;margin-right:-11px;border-radius:0 6px 6px 0}
 #optionsTitle:focus {outline:none}
 #outputDialog .toggle {margin-top:12px}
 #scope:disabled {opacity:1;background:var(--well);cursor:default;color:var(--ink)}
@@ -78,7 +91,7 @@ li button {color:var(--muted)}
 .setting {margin-top:var(--space)}
 .setting h3,.setting label {font-size:14px;font-weight:400;display:block;margin-bottom:8px}
 #suffix:empty {display:none}
-#suffix {font-size:13px;padding-left:10px;border-left:1px solid var(--stroke)}
+#suffix {font-size:13px;padding-left:10px}
 #destination {flex:1}
 #destination i:last-child svg {width:15px}
 #reset {margin-left:4px}
@@ -104,7 +117,7 @@ dialog .toolbar {padding:16px 16px 8px 24px;border:0}
   .setting h3,.setting label {margin-bottom:5px}
   .section-title {margin-top:-2px}
 
-  #outputDialog {--space:10px}
+  #outputDialog {--space:12px}
   .section-title {padding-bottom:4px}
 }
 @media(max-height:575px) {
