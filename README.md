@@ -2,6 +2,20 @@
 
 Windows x64 で ZIP・7z・tar.gz を圧縮・展開できる日本語のデスクトップアプリです。書庫の処理には Rust、画面には Tauri 2 と WebView2 を使います。外部の圧縮ソフトは不要です。
 
+**[Windows x64 版をダウンロード（ZIP）](https://github.com/manjudev-jp/FastZip/releases/download/v0.8.0/FastZip-0.8.0-win-x64.zip)**　·　[リリース一覧](https://github.com/manjudev-jp/FastZip/releases)
+
+ダウンロードした ZIP をエクスプローラーで「すべて展開」し、`FastZip.exe` を起動してください。インストールは不要です。
+
+![書庫のファイル一覧と、選択した画像のプレビュー](docs/screenshots/preview.png)
+
+書庫の中身を確認して、必要なファイルだけ展開できます。プレビューの幅は境界をドラッグして調整できます。
+
+| ファイルをドロップして圧縮 | プレビューを閉じて一覧を表示 |
+| :---: | :---: |
+| ![圧縮するファイルやフォルダーを選ぶ画面](docs/screenshots/home.png) | ![書庫のファイル名とサイズの一覧](docs/screenshots/list.png) |
+| **選択した項目の展開設定** | **ダークテーマでテキストを確認** |
+| ![展開対象と保存先を指定する画面](docs/screenshots/extract.png) | ![ダークテーマのテキストプレビュー](docs/screenshots/text.png) |
+
 ## 使い方
 
 1. `FastZip.exe` を起動します。Microsoft Edge WebView2 ランタイムが必要です。
