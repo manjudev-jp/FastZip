@@ -1,6 +1,6 @@
 # FastZip の画面設計
 
-[Ant Design 6 のデザイントークン](https://ant.design/docs/react/customize-theme/)と[コンポーネント](https://ant.design/components/overview/)を参考にした FastZip の部品集です。HTML、CSS、JavaScript で実装し、オフラインで動作します。基本色は #1677ff、標準の高さは32px、角丸は6pxです。
+[FastZip の画面設計](../DESIGN.md)に基づくオフラインの部品集です。`ui/explorer.css` が起動時のローカルファイル一覧を担当します。
 
 ## 共通部品を変更するとき
 

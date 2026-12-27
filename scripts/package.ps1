@@ -21,6 +21,7 @@ node design/export.cjs
 $files = [ordered]@{
     'FastZip.exe' = $exe.FullName
     'README.md' = 'README.md'
+    'DESIGN.md' = 'DESIGN.md'
     'FastZip-Design.html' = 'dist/FastZip-Design.html'
 }
 foreach ($png in Get-ChildItem docs/screenshots -File -Filter '*.png') {
