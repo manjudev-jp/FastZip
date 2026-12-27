@@ -645,7 +645,10 @@ impl Target<'_, '_> {
     fn seven(&mut self, file: &File) -> Result<()> {
         let mut source = BufReader::with_capacity(BUFFER, file);
         let archive = Archive::read_with_memory_limit(&mut source, &Password::empty(), 512 * 1024)?;
-        ensure!(archive.files.len() <= MAX_ITEMS, "10万件を超える圧縮ファイルです");
+        ensure!(
+            archive.files.len() <= MAX_ITEMS,
+            "10万件を超える圧縮ファイルです"
+        );
         let mut wanted_blocks = HashSet::new();
         for (i, f) in archive.files.iter().enumerate() {
             ensure!(
@@ -848,7 +851,10 @@ pub(super) fn unpack(
                 .map_err(|_| anyhow::anyhow!("書き込みに失敗しました"))??;
         }
         result?;
-        ensure!(!missing, "圧縮ファイルが変更されました。もう一度開いてください");
+        ensure!(
+            !missing,
+            "圧縮ファイルが変更されました。もう一度開いてください"
+        );
         Ok(())
     })?;
     tracker.check()?;

@@ -46,7 +46,8 @@ async fn browse(path: PathBuf, worker: State<'_, Worker>) -> Result<Vec<Entry>, 
         old.store(true, Ordering::Relaxed);
     }
     tauri::async_runtime::spawn_blocking(move || {
-        fastzip::contents(&path, &flag).map_err(|e| format!("圧縮ファイルを開けませんでした。{e:#}"))
+        fastzip::contents(&path, &flag)
+            .map_err(|e| format!("圧縮ファイルを開けませんでした。{e:#}"))
     })
     .await
     .map_err(|e| e.to_string())?
