@@ -20,9 +20,9 @@
   --accent-active:light-dark(#004c48,#60cabd);
   --action:light-dark(#006760,#8de5d9);
   --on-accent:light-dark(white,#102929);
-  --success:light-dark(#52c41a,#49aa19);
+  --success:light-dark(#187442,#84dca8);
   --success-bg:light-dark(#f6ffed,#162312);
-  --danger:light-dark(#ff4d4f,#dc4446);
+  --danger:light-dark(#b42331,#ff99a5);
   --focus:var(--action);
   --shadow-control:0 2px 0 #00000005;
   --shadow-panel:none;
@@ -123,8 +123,8 @@ option {background:var(--raised);color:var(--ink)}
 .status-icon svg {width:30px;height:30px;stroke-width:2.2}
 .track {width:100%;height:8px;overflow:hidden;border-radius:6px;background:var(--line)}
 .track::before {content:"";display:block;height:100%;background:var(--accent);border-radius:inherit;transform-origin:left;transform:scaleX(var(--fraction,0));transition:transform var(--switch) linear}
-.track.pending::before {transform:scaleX(.32);animation:wait 1.2s var(--standard) infinite}
-@keyframes wait {from{transform:translateX(-32%) scaleX(.32)}to{transform:translateX(100%) scaleX(.32)}}
+.track.pending::before {transform:scaleX(.32);animation:wait 1.2s var(--standard) alternate infinite}
+@keyframes wait {from{transform:scaleX(.16);opacity:.6}to{transform:scaleX(.52);opacity:1}}
 @keyframes appear {from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;filter:none}}
 @keyframes confirm {from{opacity:0;transform:translateY(4px) scale(.92);}}
 .appear {animation:appear var(--arrive) var(--enter) backwards}
