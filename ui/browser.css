@@ -1,5 +1,5 @@
 #browser {display:flex;flex-direction:column;min-height:0}
-#browser .toolbar {padding:10px 12px}
+#browser .toolbar {padding:12px 16px}
 #root {flex:1;justify-content:flex-start;padding:0 6px;gap:8px}
 #root i {color:var(--action)}
 #up svg {transform:rotate(-90deg)}
@@ -8,14 +8,24 @@
 #matchCount {font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .filename mark {background:light-dark(#ffe394,#805814);color:inherit;border-radius:3px}
 .columns,#archiveSummary {justify-content:space-between;border-bottom:1px solid var(--line);padding:0 18px}
-.columns {gap:9px}
-.columns button {height:32px;font-size:12px;padding:0 5px;color:var(--muted)}
-#sortSize {margin-left:auto}
-#browser input[type=checkbox] {margin:0;width:16px;height:16px;flex:none;cursor:pointer;accent-color:var(--accent)}
+.columns {gap:16px;height:46px;flex:none}
+.columns button {height:100%;font-size:14px;font-weight:600;position:relative;border-radius:0;padding:0 20px 0 0}
+.columns button::before,.columns button::after {content:"";position:absolute;right:4px;border:4px solid transparent}
+.columns button::before {bottom:calc(50% + 1px);border-bottom-color:var(--faint)}
+.columns button::after {top:calc(50% + 1px);border-top-color:var(--faint)}
+.columns [data-order=昇順]::before {border-bottom-color:var(--action)}
+.columns [data-order=降順]::after {border-top-color:var(--action)}
+#sortSize {margin-left:auto;padding-left:16px}
+#browser input[type=checkbox] {margin:0;width:16px;height:16px;flex:none;cursor:pointer;appearance:none;border:1px solid var(--stroke);border-radius:4px;background:var(--surface);display:grid;place-items:center;transition:background var(--switch),border-color var(--switch)}
+#browser input[type=checkbox]:is(:hover,:checked) {border-color:var(--accent)}
+#browser input[type=checkbox]:checked {background:var(--accent)}
+#browser input[type=checkbox]:checked::before {content:"";width:4px;height:8px;border:solid white;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+#browser input[type=checkbox]:indeterminate::before {content:"";width:8px;height:8px;background:var(--accent);border:0;transform:none}
+@media(forced-colors:active){#browser input[type=checkbox]{appearance:auto}}
 #archiveRows {min-height:0;flex:1;overflow:auto;scrollbar-gutter:stable}
 #archiveRows:focus-visible {outline:1px solid var(--action);outline-offset:-1px}
-.member {margin:0 6px;height:40px;border-radius:5px;display:flex;align-items:center;gap:10px;padding:0 6px 0 12px;cursor:pointer}
-.member:hover {background:var(--hover)}
+.member {height:48px;display:flex;align-items:center;gap:12px;padding:0 20px;cursor:pointer;transition:background var(--switch)}
+.member:hover {background:var(--subtle)}
 .member.chosen {background:var(--selected)}
 .member>button {padding:0 4px;flex:1;justify-content:flex-start;font-weight:400;gap:10px}
 .member>button:enabled:hover {background:none}
@@ -28,8 +38,8 @@ i[data-kind=pdf] {color:light-dark(#c0323d,#ff9696)}
 i[data-kind=table] {color:var(--success)}
 .member button {font-weight:400}
 .member small {font-size:13px}
-.member.chosen {box-shadow:inset 3px 0 var(--accent)}
-.columns,#summary,#archiveSummary {background:var(--hover)}
+.member.chosen:hover {background:var(--selected-hover)}
+.columns,#summary,#archiveSummary {background:var(--subtle)}
 #archiveSummary {border:0;border-top:1px solid var(--line);min-height:44px;color:var(--muted);font-size:12px;gap:4px}
 #unselect {font-size:12px;height:28px;color:var(--action);padding:0 6px}
 #emptyArchive {text-align:center;flex:1;padding:32px 24px;overflow-wrap:anywhere;overflow:auto}

@@ -95,9 +95,11 @@ function createArchiveView(){
   function sort(){
     folder.sort((a,b)=>Number(b.directory)-Number(a.directory)||
       direction*((order==="size"?a.size-b.size:0)||collator.compare(a.name,b.name)));
-    const arrow=direction===1?" ↑":" ↓";
-    $("sortName").textContent="名前"+(order==="name"?arrow:"");
-    $("sortSize").textContent="サイズ"+(order==="size"?arrow:"");
+    for(const [key,id] of [["name","sortName"],["size","sortSize"]]){
+      const state=order===key?(direction===1?"昇順":"降順"):"";
+      $(id).dataset.order=state;
+      $(id).setAttribute("aria-label",$(id).textContent+(state?"・"+state:"")+"で並べ替え");
+    }
     filter();
   }
   function filter(){
