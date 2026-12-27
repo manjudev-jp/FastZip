@@ -77,6 +77,7 @@ li button {color:var(--muted)}
 #level button {font-size:14px}
 .setting {margin-top:var(--space)}
 .setting h3,.setting label {font-size:14px;font-weight:400;display:block;margin-bottom:8px}
+#suffix:empty {display:none}
 #suffix {font-size:13px;padding-left:10px;border-left:1px solid var(--stroke)}
 #destination {flex:1}
 #destination i:last-child svg {width:15px}
