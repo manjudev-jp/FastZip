@@ -20,5 +20,21 @@
       ]
     }
   },
-  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "manjudev-jp",
+    "homepage": "https://github.com/manjudev-jp/FastZip",
+    "icon": ["icons/icon.ico"],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installerHooks": "scripts/installer-hooks.nsh",
+        "installMode": "currentUser",
+        "languages": ["Japanese", "English"],
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
+      }
+    }
+  }
 }

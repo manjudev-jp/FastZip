@@ -4,7 +4,10 @@ Windows x64 で ZIP・7z・tar.gz を圧縮・展開できる日本語のデス�
 
 **[Windows x64 最新版をダウンロード](https://github.com/manjudev-jp/FastZip/releases/latest)**　·　[リリース一覧](https://github.com/manjudev-jp/FastZip/releases)　·　[ビルドとテスト](https://github.com/manjudev-jp/FastZip/actions/workflows/windows.yml)
 
-ダウンロードした ZIP をエクスプローラーで「すべて展開」し、`FastZip.exe` を起動してください。インストールは不要です。
+- **インストーラー版**（0.8.0 の次のリリースから）　`FastZip-<バージョン>-win-x64-setup.exe` を実行すると、現在のユーザー用にインストールされます。WebView2 がない場合はインターネット接続が必要です。削除は Windows の「設定」→「アプリ」→「インストールされているアプリ」から行えます。
+- **ポータブル版**　ZIP をエクスプローラーで「すべて展開」し、`FastZip.exe` を起動してください。
+
+配布する EXE は未署名です。右クリックメニューと既定のアプリの候補は、どちらの版でも FastZip の「Windows 連携」で任意に設定できます。
 
 ![書庫のファイル一覧と、選択した画像のプレビュー](docs/screenshots/preview.png)
 
@@ -49,7 +52,7 @@ Windows x64 で ZIP・7z・tar.gz を圧縮・展開できる日本語のデス�
 1. **右クリックメニューに追加** をオンにすると、書庫を右クリックして「FastZip で中身を表示」または「FastZip で同名フォルダーに展開」を選べます。ファイルかフォルダーを1つ選んで「FastZip で ZIP に圧縮」も使えます。Windows 11 では「その他のオプションを確認」の中に表示される場合があります。
 2. **既定のアプリの候補に登録** をオンにし、「既定のアプリを設定」から Windows 側で拡張子ごとに FastZip を選ぶと、通常の「開く」操作で書庫の中身が表示されます。クリック回数はエクスプローラーの設定に従います。候補は .zip・.7z・.tgz です。.tar.gz にはドロップや右クリックを使ってください。
 
-FastZip.exe を移動・削除するときは、必要に応じて Windows の既定のアプリを戻し、両方の登録をオフにしてください。
+ポータブル版の FastZip.exe を移動・削除するときは、必要に応じて Windows の既定のアプリを戻し、両方の登録をオフにしてください。
 
 ### その他の操作
 
@@ -111,7 +114,7 @@ Windows x64、論理プロセッサー16個、標準設定で測定しました�
 
 ## GitHub Actions
 
-`main` へのプッシュ、`main` 宛てのプルリクエスト、手動実行で、Windows x64 の書式チェック、画面テスト、Clippy、Rust テスト、リリースビルド、配布 ZIP の検証を行います。成功した実行の「Artifacts」から `FastZip-windows-x64` を14日間ダウンロードできます。
+`main` へのプッシュ、`main` 宛てのプルリクエスト、手動実行で、Windows x64 の書式チェック、画面テスト、Clippy、Rust テスト、リリースビルド、インストール・起動・アンインストールの確認、配布 ZIP と SHA-256 の検証を行います。成功した実行の「Artifacts」から `FastZip-windows-x64` を14日間ダウンロードできます。
 
 ### 正式版を公開する手順
 
@@ -124,7 +127,7 @@ git tag v0.8.1
 git push origin v0.8.1
 ```
 
-`vX.Y.Z` のタグをプッシュすると、同じテストとビルドを実行し、タグ・設定・実行ファイルのバージョンが一致した場合だけ公開します。配布 ZIP、単体の `FastZip.exe`、`SHA256SUMS.txt` を下書きに添付してから正式公開します。既存のリリースは上書きしません。手動の「Run workflow」では公開しません。
+`vX.Y.Z` のタグをプッシュすると、同じテストとビルドを実行し、タグ・設定・実行ファイルのバージョンが一致した場合だけ公開します。セットアップ EXE、配布 ZIP、単体の `FastZip.exe`、`SHA256SUMS.txt` を下書きに添付してから正式公開します。既存のリリースは上書きしません。手動の「Run workflow」では公開しません。
 
 ## ビルドとテスト
 
@@ -140,7 +143,7 @@ cargo clippy --release --locked --all-targets -- -D warnings
 
 Rust の処理は `src/lib.rs`、`src/pack.rs`、`src/deflate.rs`、`src/extract.rs` にあります。ウィンドウとの接続は `src/main.rs`、日本語の画面とアイコンは `ui/`、テストは `tests/` にあります。
 
-CI と同じ画面テストと配布ファイル作成には、Node.js、Chrome、PowerShell 7 を使います。ビルド後にプロジェクトのルートで実行してください。出力先は `target/package/` です。
+CI と同じ画面テストと配布ファイル作成には、Node.js、Chrome、PowerShell 7 を使います。ビルド後にプロジェクトのルートで実行してください。初回は Tauri CLI が NSIS などをダウンロードします。出力先は `target/package/` です。
 
 ```powershell
 npm ci --prefix tests --ignore-scripts

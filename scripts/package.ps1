@@ -11,6 +11,11 @@ if ($version -cnotmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$' -or
 }
 $exe = Get-Item target/release/FastZip.exe
 if ($exe.VersionInfo.ProductVersion -cne $version) { throw 'Unexpected FastZip.exe version' }
+$originalHash = (Get-FileHash $exe.FullName).Hash
+node tests/node_modules/@tauri-apps/cli/tauri.js bundle --bundles nsis --no-binary-patching
+if ($LASTEXITCODE -ne 0 -or (Get-FileHash $exe.FullName).Hash -ne $originalHash) {
+    throw 'Installer build failed or modified the portable executable'
+}
 node design/export.cjs
 
 $files = [ordered]@{
@@ -26,6 +31,8 @@ foreach ($match in [regex]::Matches((Get-Content README.md -Raw), '\((docs/scree
 }
 
 $out = New-Item -ItemType Directory -Force -Path target/package
+$setup = Join-Path $out "FastZip-$version-win-x64-setup.exe"
+Copy-Item -LiteralPath "target/release/bundle/nsis/FastZip_$($version)_x64-setup.exe" -Destination $setup -Force
 $archive = Join-Path $out "FastZip-$version-win-x64.zip"
 Copy-Item -LiteralPath $exe.FullName -Destination $out.FullName -Force
 $stream = [IO.File]::Create($archive)
@@ -47,7 +54,7 @@ try {
         if ($hash -ne (Get-FileHash -LiteralPath $item.Value).Hash) { throw "Mismatch in $($item.Key)" }
     }
 } finally { $zip.Dispose() }
-$checksums = foreach ($file in $archive, (Join-Path $out 'FastZip.exe')) {
+$checksums = foreach ($file in $setup, $archive, (Join-Path $out 'FastZip.exe')) {
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant()
     "$hash  $([IO.Path]::GetFileName($file))"
 }
