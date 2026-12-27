@@ -17,8 +17,8 @@
 #unselect {font-size:13px}
 #viewer,#largePreview {min-width:0;overflow:hidden}
 #previewContent {height:100%;display:flex;flex-direction:column}
-#previewContent .toolbar {flex:none;padding:10px 14px;gap:2px}
-#previewContent h2 {font-size:15px;white-space:nowrap}
+#previewContent .toolbar {flex:none;padding:12px 16px;gap:4px}
+#previewContent h2 {font-size:16px;white-space:nowrap}
 #previewContent button {color:var(--muted)}
 #previewContent button:disabled {opacity:.45}
 #previewContent #scale {width:55px;padding:0;font-size:13px;font-variant-numeric:tabular-nums}
@@ -27,19 +27,21 @@
 #previewContent:has(.placeholder) :is(#smaller,#larger,#scale) {display:none}
 #largePreview {width:94vw;height:92vh;max-height:92vh;background:var(--surface)}
 #largePreview::backdrop {background:#090f21a0}
-#previewArea {flex:1;min-height:0;overflow:auto;display:flex;background:var(--well);isolation:isolate}
+#previewArea {flex:1;min-height:0;overflow:auto;display:flex;background:var(--subtle);isolation:isolate}
 #previewArea:focus-visible {outline:2px solid var(--action);outline-offset:-2px}
 #previewArea img {width:calc(100% * var(--zoom));height:calc(100% * var(--zoom));object-fit:contain;flex:none;margin:auto}
 #previewArea pre {width:100%;margin:0;padding:18px;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;font:calc(15px * var(--zoom))/1.75 Consolas,"Yu Gothic UI",monospace;user-select:text;cursor:text;background:var(--surface);min-height:100%;height:max-content}
 .placeholder {padding:24px;max-width:100%;margin:auto;text-align:center;overflow-wrap:anywhere;line-height:1.8}
 .placeholder svg {width:52px;height:52px;stroke-width:1.15}
 .placeholder i {color:var(--action);margin-bottom:16px}
-#previewDetails {padding:14px 18px;border-top:1px solid var(--line);overflow:auto;max-height:39%;flex:none}
-#previewName {display:block;font-size:16px;line-height:1.45;overflow-wrap:anywhere;user-select:text}
-#previewMeta {font-size:13px;margin-top:5px;user-select:text}
-#stepper {justify-content:space-between;gap:8px;margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:13px}
+#previewDetails {padding:16px;border-top:1px solid var(--line);overflow:auto;max-height:39%;flex:none}
+#previewName {display:block;font-size:14px;line-height:1.57;overflow-wrap:anywhere;user-select:text}
+#previewMeta {font-size:12px;margin-top:4px;user-select:text}
+#stepper {justify-content:space-between;gap:8px;margin-top:16px;font-size:14px}
 #previous svg {transform:rotate(180deg)}
-#stepper button {height:30px;gap:6px;padding:0 8px}
+#stepper button {height:28px;gap:4px;padding:0 8px;border:1px solid var(--stroke);border-radius:4px}
+#stepper button:enabled:hover {color:var(--action);border-color:currentColor;background:none}
+#stepper button:disabled {background:var(--well);color:var(--faint);opacity:1}
 #stepper svg {width:15px}
 #position {color:var(--muted)}
 #list li {gap:10px;min-height:64px}
@@ -53,7 +55,7 @@
 #conflict {padding:10px 16px;font-size:13px}
 #resultPath {max-width:100%;overflow-wrap:anywhere;max-height:6em;overflow:auto;margin:4px 0 10px;font-size:13px;user-select:text}
 #returnArchive {margin-top:10px;color:var(--action)}
-#notice {position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:12px 18px;border-radius:10px;box-shadow:var(--shadow-float);z-index:10}
+#notice {position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--raised);color:var(--ink);padding:10px 16px;border-radius:8px;box-shadow:var(--shadow-float);z-index:10}
 #announce {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #stopPanel {padding:18px 24px}
 #stopPanel .inline {justify-content:flex-end;gap:10px;margin-top:20px}
