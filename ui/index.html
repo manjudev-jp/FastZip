@@ -11,17 +11,20 @@
   <script src="system.js" defer></script>
   <script src="browser.js" defer></script>
   <script src="preview.js" defer></script>
+  <link rel="stylesheet" href="explorer.css">
+  <script src="explorer.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
 <header>
   <div class="brand inline"><img width="36" height="36" src="brand.png" alt="">FastZip</div>
-  <nav class="tabs" aria-label="操作">
-    <button id="pack" aria-pressed="true"><i data-icon="pack"></i>圧縮</button>
-    <button id="unpack" aria-pressed="false" title="圧縮ファイルを開く・展開"><i data-icon="unpack"></i>圧縮ファイルを開く</button>
+  <nav class="commands" aria-label="操作">
+    <button id="home" title="ファイル一覧に戻る"><i data-icon="home"></i>ファイル</button>
+    <button id="pack" title="選択した項目を圧縮"><i data-icon="pack"></i>圧縮</button>
+    <button id="unpack" title="圧縮ファイルを開く・展開"><i data-icon="unpack"></i>展開</button>
   </nav>
   <div class="inline tools">
-    <button id="history" class="icon" title="今回の履歴" aria-label="今回の履歴"><i data-icon="history"></i></button>
+    <button id="history" title="今回の履歴" aria-label="今回の履歴"><i data-icon="history"></i>履歴</button>
     <button id="moreTools" class="icon" aria-label="その他" title="その他" popovertarget="toolsMenu"><i data-icon="dots"></i></button>
   </div>
 </header>
@@ -41,13 +44,39 @@
 <main>
   <section class="panel" id="stage" data-pose="rest" aria-label="ファイル">
     <div id="empty">
-      <i id="art" data-icon="inbox"></i>
-      <h1 id="title">ファイルをドラッグ＆ドロップ</h1>
-      <p id="hint">ファイルやフォルダーをまとめて圧縮できます</p>
-      <div class="inline buttons">
-        <button id="files" class="primary"><i data-icon="filePlus"></i><span>ファイルを選択</span></button>
-        <button id="folders" class="secondary"><i data-icon="folder"></i>フォルダーを選択</button>
+      <div class="address inline">
+        <button class="icon" id="back" title="戻る" aria-label="戻る" disabled><i data-icon="back"></i></button>
+        <button class="icon" id="parent" title="上へ" aria-label="上へ" disabled><i data-icon="up"></i></button>
+        <div class="location inline">
+          <i data-icon="folder"></i><nav id="crumbs" aria-label="現在の場所"></nav>
+          <button class="icon" id="refresh" title="更新 (F5)" aria-label="更新"><i data-icon="refresh"></i></button>
+        </div>
+        <label class="entry"><i data-icon="search"></i><input id="localSearch" type="search" placeholder="フォルダー内を検索" aria-label="フォルダー内を検索"></label>
       </div>
+      <aside id="places">
+        <h2>よく使う場所</h2>
+        <nav id="shortcuts" aria-label="よく使う場所"></nav>
+        <button id="locationPicker"><i data-icon="folder"></i>別の場所を開く</button>
+        <div class="sources">
+          <h2>圧縮する項目を追加</h2>
+          <button id="files"><i data-icon="filePlus"></i>ファイルを選択</button>
+          <button id="folders"><i data-icon="folderPlus"></i>フォルダーを選択</button>
+        </div>
+      </aside>
+      <section id="localFiles" aria-label="ファイル一覧">
+        <div class="localHead localGrid">
+          <input id="localAll" type="checkbox" aria-label="表示中の項目をすべて選択">
+          <button data-sort="name">名前</button><button data-sort="modified">更新日時</button>
+          <button data-sort="type">種類</button><button data-sort="size">サイズ</button>
+        </div>
+        <div id="localRows" tabindex="0" role="listbox" aria-label="ファイルとフォルダー" aria-multiselectable="true"></div>
+        <p id="localMessage" role="status"></p>
+      </section>
+      <footer id="localStatus" class="inline"><span id="localCount" aria-live="polite"></span><span id="hint">ファイルをドロップして追加</span></footer>
+    </div>
+    <div id="localMenu" popover>
+      <button id="localOpen"><i data-icon="folder"></i>開く</button>
+      <button id="localPack"><i data-icon="pack"></i>圧縮する</button>
     </div>
     <div id="selection" class="appear" hidden>
       <div class="inline toolbar">

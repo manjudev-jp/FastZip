@@ -1,14 +1,20 @@
 "use strict";
 const FZ = (() => {
   const symbols = {
+    home:"M3 10 12 3l9 7v10h-6v-7H9v7H3z",
+    up:"M12 21V4m-7 7 7-7 7 7",
+    back:"M21 12H4m7-7-7 7 7 7",
+    refresh:"M20 4v6h-6M20 10a8.5 8.5 0 1 0 0 5",
+    downloads:"M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
+    desktop:"M3 4h18v13H3zM12 17v4m-5 0h10",
     inbox:"M3 11l3-7h12l3 7v9H3zM3 11h5l2 3h4l2-3h5",
     dots:"M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
     pane:"M3 4h18v16H3zM13 4v16M6 9h4m-4 4h4",
     minus:"M5 12h14",
     expand:"M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6",
     search:"M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
-    pack:"M4 3h16M4 21h16M12 3v7m-3-3 3 3 3-3m-3 14v-7m-3 3 3-3 3 3",
-    unpack:"M4 12h16M12 3v6m-3-3 3-3 3 3m-3 15v-6m-3 3 3 3 3-3",
+    pack:"M3 9h18v4H3zM5 13v8h14v-8M12 1v6M9 4l3 3 3-3M10 16h4",
+    unpack:"M3 11h18v3H3zM5 14v7h14v-7M12 9V2M8 6l4-4 4 4M10 17h4",
     file:"M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8.5zM14 2.5v6h6",
     folder:"M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20",
     history:"M3 4v5h5M3 9a9 9 0 1 1 0 6m9-8v5l3 2",

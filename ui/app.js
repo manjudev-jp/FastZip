@@ -144,27 +144,30 @@ function list(){
       name.onclick=()=>openArchive(f);
       li.oncontextmenu=e=>{
         e.preventDefault();
-        const menu=$("archiveMenu");
-        $("showArchive").onclick=()=>{menu.hidePopover();openArchive(f);};
-        $("chooseExtract").onclick=()=>{
-          menu.hidePopover();openArchive(f);configure("all");
-        };
-        $("extractArchive").onclick=()=>{
-          menu.hidePopover();
-          if(busy() || picking) return;
-          browser.reset();
-          current=unpack;
-          current.items=[f];
-          current.name="";
-          current.destination="";
-          screen="browser";
-          start("quick");
-        };
-        showContextMenu(menu,e);
+        archiveMenu(f,e);
       };
     }
     return li;
   }));
+}
+function archiveMenu(f,e){
+  const menu=$("archiveMenu");
+  $("showArchive").onclick=()=>{menu.hidePopover();openArchive(f);};
+  $("chooseExtract").onclick=()=>{
+    menu.hidePopover();openArchive(f);configure("all");
+  };
+  $("extractArchive").onclick=()=>{
+    menu.hidePopover();
+    if(busy() || picking) return;
+    browser.reset();
+    current=unpack;
+    current.items=[f];
+    current.name="";
+    current.destination="";
+    screen="browser";
+    start("quick");
+  };
+  showContextMenu(menu,e);
 }
 function openArchive(file){
   browser.reset();
@@ -175,8 +178,7 @@ function openArchive(file){
 }
 function pose(drag=false){
   $("stage").dataset.pose=drag?"ready":extracting()?"open":"rest";
-  $("title").textContent=drag?"ここで離してください":extracting()?"圧縮ファイルをドラッグ＆ドロップ":"ファイルをドラッグ＆ドロップ";
-  $("drop").hidden=!drag || screen==="empty";
+  $("drop").hidden=!drag;
 }
 function settings(){
   const ext=extracting();
@@ -226,20 +228,23 @@ $("applyOutput").onclick=()=>{
   $("outputDialog").close();
   start(scope);
 };
+const explorer=createExplorer();
 function render(next=current.items.length?(extracting()?"browser":"selection"):"empty"){
+  if(next==="empty")current=pack;
   if(screen==="browser"&&next!=="browser")browser.leave();
   $("archiveMenu").hidePopover();
   $("entryMenu").hidePopover();
   screen=next;
   $("other").hidden=$("closeArchive").hidden=screen!=="browser";
-  const ext=extracting(), done=screen==="done";
+
   for(const id of ["selection","browser","empty","working","done"]) $(id).hidden=screen!==id;
-  $("pack").setAttribute("aria-pressed",String(!ext));
-  $("unpack").setAttribute("aria-pressed",String(ext));
-  $("pack").disabled=$("unpack").disabled=busy();
-  $("hint").textContent=ext?"ZIP・7z・tar.gz の中身を表示します":"ファイルやフォルダーをまとめて ZIP・7z・tar.gz に圧縮できます";
-  $("files").querySelector("span").textContent=ext?"圧縮ファイルを開く":"ファイルを選択";
-  $("folders").hidden=$("addFolder").hidden=$("add").hidden=$("more").hidden=ext;
+  document.body.dataset.screen=screen;
+  $("home").disabled=$("pack").disabled=$("unpack").disabled=busy();
+  for(const [key,id] of [["home","empty"],["pack","selection"],["unpack","browser"]])
+    $(key).setAttribute("aria-pressed",String(screen===id));
+  $("pack").title=screen==="empty"?"選択した項目を圧縮":"圧縮リスト";
+  $("pack").lastChild.textContent=screen==="empty"?"圧縮":"圧縮リスト";
+  $("unpack").lastChild.textContent=screen==="empty"?"展開":"圧縮ファイルを開く";
   $("start").disabled=true;
   $("applyOutput").disabled=false;
   pose();
@@ -268,6 +273,8 @@ $("defaults").onclick=()=>{
 };
 function changeMode(target){
   if(busy() || picking) return;
+  if(target===pack&&!pack.items.length)return choose("file");
+  if(target===unpack&&!unpack.items.length&&!isArchive(current.items))return choose("archive");
   if(current===target){
     if(screen==="done") clear();
     return;
@@ -276,9 +283,15 @@ function changeMode(target){
   current=target;
   render();
 }
-$("pack").onclick=()=>changeMode(pack);
+$("home").onclick=()=>{
+  if(busy()||picking)return;
+  current=pack;render("empty");
+  $("refresh").click();
+};
+$("pack").onclick=()=>screen==="empty"?explorer.compress():screen==="selection"?configure():changeMode(pack);
 $("unpack").onclick=()=>{
-  if(extracting()&&screen==="browser")choose("archive");
+  if(screen==="empty")explorer.extract();
+  else if(screen==="browser")choose("archive");
   else changeMode(unpack);
 };
 for(const b of $("level").children) b.onclick=()=>{
@@ -318,16 +331,16 @@ async function choose(kind){
   try {
     const paths=await invoke("choose",{kind});
     if(!paths.length) return;
+    if(kind==="file"||kind==="folder")current=pack;
+    if(kind==="location")return explorer.visit(paths[0]);
+    if(kind==="archive")current=unpack;
     if(kind==="destination"){
       current.destination=paths[0];
       settings();
     } else await add(paths,kind==="file" && !current.items.length);
   } catch(e) {error(e);} finally {picking=false;}
 }
-$("empty").onclick=e=>{
-  if(!e.target.closest("button"))$("files").click();
-};
-$("files").onclick=$("add").onclick=()=>choose(extracting()?"archive":"file");
+$("files").onclick=$("add").onclick=()=>choose(screen!=="empty"&&extracting()?"archive":"file");
 $("folders").onclick=$("addFolder").onclick=()=>choose("folder");
 $("destination").onclick=()=>choose("destination");
 $("reset").onclick=()=>{current.destination="";settings();};
@@ -396,7 +409,10 @@ $("cancel").onclick=()=>{
   invoke("cancel").catch(error);
 };
 document.addEventListener("keydown",e=>{
-  if(busy() || e.isComposing || document.querySelector("dialog[open],:popover-open") || !e.ctrlKey) return;
+  if(busy() || e.isComposing || document.querySelector("dialog[open],:popover-open"))return;
+  if(screen==="empty"&&e.key==="F5"){e.preventDefault();$("refresh").click();return;}
+  if(!e.ctrlKey)return;
+  if(screen==="empty"&&e.key.toLowerCase()==="f"){e.preventDefault();$("localSearch").focus();return;}
   if(e.key.toLowerCase()==="o"){ e.preventDefault(); $("files").click(); }
   if(e.key==="Enter"&&(screen==="browser"||screen==="selection")){
     e.preventDefault();
@@ -413,11 +429,12 @@ async function init(){
     if(p.type==="over") return;
     document.documentElement.dataset.input="pointer";
     pose(p.type==="enter");
-    if(p.type==="drop") add(p.paths,current===pack&&!pack.items.length).catch(error);
+    if(p.type==="drop") add(p.paths,screen==="empty"||current===pack&&!pack.items.length).catch(error);
   });
   const [action,paths]=await invoke("launch");
   if(action==="extract" || action==="open") current=unpack;
   if(action==="zip") level=1;
+  explorer.init().catch(error);
   await add(paths,action==="auto",action==="extract" || action==="zip");
 }
 init().catch(error);
