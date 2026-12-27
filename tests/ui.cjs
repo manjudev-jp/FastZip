@@ -69,7 +69,12 @@ async function run(){
     filter("no-result");ok(browser.selected()?.[0]==="ロゴ.png"&&$("itemsLabel").textContent.includes("表示外"),"filter");
     $("unselect").click();key($("search"),"Enter",{ctrlKey:true});await tick();
     ok(!jobs.length&&$("start").disabled,"zero results");
-    filter("");row("はじめに.txt").firstChild.click();await tick(180);
+    filter(".TXT");
+    ok($("matchCount").textContent==="1 件"&&row("はじめに.txt").querySelector("mark").textContent===".txt","search matches");
+    key($("search"),"Enter");
+    ok(document.activeElement===$("archiveRows")&&!browser.selected()&&row("はじめに.txt").classList.contains("pointed"),"focus without selection");
+    key($("archiveRows"),"Escape");ok($("searchBox").hidden&&row("写真"),"cancel filter from results");
+    row("はじめに.txt").firstChild.click();await tick(180);
     ok($("previewArea").querySelector("pre")?.textContent.includes("配布資料"),"utf8");
     row("写真").click();ok(browser.selected()?.[0]==="はじめに.txt","navigate");
     $("start").click();await tick();

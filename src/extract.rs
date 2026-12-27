@@ -12,17 +12,31 @@ use std::{
 };
 
 fn relative(name: &str) -> Result<PathBuf> {
+    Ok(PathBuf::from(validated_path(
+        name,
+        std::path::MAIN_SEPARATOR,
+    )?))
+}
+
+fn normalized(name: &str) -> Result<String> {
+    validated_path(name, '/')
+}
+
+fn validated_path(name: &str, separator: char) -> Result<String> {
     ensure!(
         !name.starts_with(['/', '\\']),
         "絶対パスは展開できません（{name}）"
     );
-    let mut path = PathBuf::new();
+    let mut path = String::with_capacity(name.len());
     for part in name.split(['/', '\\']) {
         if part == "." || part.is_empty() {
             continue;
         }
         check_name(part)?;
-        path.push(part);
+        if !path.is_empty() {
+            path.push(separator);
+        }
+        path.push_str(part);
     }
     Ok(path)
 }
@@ -43,10 +57,6 @@ fn zip_name(raw: &[u8], fallback: impl FnOnce() -> Result<String>) -> Result<Str
         return Ok(s.into_owned());
     }
     fallback()
-}
-
-fn normalized(name: &str) -> Result<String> {
-    Ok(relative(name)?.to_string_lossy().replace('\\', "/"))
 }
 
 // TAR skips unselected members by reading through them. Check cancellation
@@ -534,6 +544,7 @@ impl Target<'_, '_> {
         let mut archive = zip::ZipArchive::new(BufReader::with_capacity(BUFFER, file))?;
         let mut files = 0;
         ensure!(archive.len() <= MAX_ITEMS, "10万件を超える書庫です");
+        let mut matches = Vec::new();
         for i in 0..archive.len() {
             self.tracker.check()?;
             let f = archive.by_index_data(i)?;
@@ -545,6 +556,7 @@ impl Target<'_, '_> {
                 if !set.contains(normalized(&name)?.as_str()) {
                     continue;
                 }
+                matches.push(i);
             }
             files += u64::from(!f.is_dir());
             self.tracker.total = self.tracker.total.saturating_add(f.size());
@@ -576,15 +588,16 @@ impl Target<'_, '_> {
         };
         let mut groups = std::collections::HashMap::<PathBuf, usize>::new();
         let mut staged = Vec::new();
-        for i in 0..archive.len() {
+        // The first pass already validated names and recorded selected indices.
+        let full_count = if self.selected.is_none() {
+            archive.len()
+        } else {
+            0
+        };
+        for i in (0..full_count).chain(matches) {
             self.tracker.check()?;
             let entry = archive.by_index_data(i)?;
             let name = zip_name(entry.name_raw(), || Ok(entry.name()?.into_owned()))?;
-            if let Some(ref selected) = self.selected
-                && !selected.contains(normalized(&name)?.as_str())
-            {
-                continue;
-            }
             let time = entry
                 .last_modified()
                 .and_then(|dt| time::PrimitiveDateTime::try_from(dt).ok())
@@ -898,5 +911,6 @@ mod tests {
             assert!(relative(bad).is_err(), "{bad}");
         }
         assert_eq!(relative("./春/桜.txt").unwrap(), Path::new("春/桜.txt"));
+        assert_eq!(normalized(r".\春//./桜.txt").unwrap(), "春/桜.txt");
     }
 }

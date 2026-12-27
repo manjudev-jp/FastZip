@@ -104,7 +104,8 @@ function createArchiveView(){
     const current=visible[cursor];
     anchor=-1;
     const term=$("search").value.toLowerCase();
-    visible=term?folder.filter(f=>f.name.toLowerCase().includes(term)):folder.slice();
+    visible=term?folder.filter(f=>(f.searchName??=f.name.toLowerCase()).includes(term)):folder;
+    $("matchCount").textContent=term?visible.length.toLocaleString()+" 件":"";
     files=[];positions=new Map();
     visibleBytes=0;
     visible.forEach((node,i)=>{
@@ -185,7 +186,7 @@ function createArchiveView(){
     if(i===undefined)return;
     if(chosen.size>1){
       cursor=i;
-      sync();updatePreview();
+      syncRows();updatePreview();
     }else toggle(i,false,false);
     reveal();
   }
@@ -199,7 +200,7 @@ function createArchiveView(){
     const node=visible[i];
     if(!node)return;
     if(node.directory)navigate(node.member+"/",true);
-    else {cursor=i;sync();preview.expand();updatePreview();}
+    else {cursor=i;syncRows();preview.expand();updatePreview();}
   }
   function context(i,e){
     if(visible[i].checked!==visible[i].items.length)toggle(i,false,false);
@@ -220,7 +221,13 @@ function createArchiveView(){
     FZ.fileIcon(symbol,node.name,node.directory);
     label.className="filename";
     const dot=node.name.lastIndexOf(".");
-    if(!node.directory&&dot>0&&node.name.length-dot<=10){
+    const term=$("search").value;
+    const hit=term?node.searchName.indexOf(term.toLowerCase()):-1;
+    if(hit>=0){
+      const mark=document.createElement("mark");
+      mark.textContent=node.name.slice(hit,hit+term.length);
+      label.append(node.name.slice(0,hit),mark,node.name.slice(hit+term.length));
+    }else if(!node.directory&&dot>0&&node.name.length-dot<=10){
       const stem=document.createElement("span");
       stem.className="ellipsis";
       stem.textContent=node.name.slice(0,dot);
@@ -261,7 +268,11 @@ function createArchiveView(){
   $("search").onkeydown=e=>{
     if(e.isComposing)return;
     if(e.key==="Escape"){e.preventDefault();$("hideSearch").click();}
-    if(e.key==="Enter"&&!e.ctrlKey)rows.focus();
+    if((e.key==="Enter"||e.key==="ArrowDown")&&!e.ctrlKey&&visible.length){
+      e.preventDefault();
+      cursor=anchor=0;
+      rows.focus();reveal();syncRows();updatePreview();
+    }
   };
   $("search").oninput=filter;
   $("all").onchange=e=>selectAll(e.target.checked);
@@ -277,13 +288,14 @@ function createArchiveView(){
     if(!active()||e.isComposing||document.querySelector("dialog[open],:popover-open")||e.target.matches("input:not([type=checkbox]),select"))return;
     if(e.ctrlKey&&e.key.toLowerCase()==="a"){e.preventDefault();selectAll(true);return;}
     if(e.ctrlKey&&e.key.toLowerCase()==="f"){e.preventDefault();searchMode(true);return;}
+    if(e.key==="Escape"&&!$("searchBox").hidden){e.preventDefault();$("hideSearch").click();return;}
     if(e.key==="Backspace"){e.preventDefault();$("up").click();return;}
     if(e.target!==rows||!visible.length||e.ctrlKey)return;
     const i=Math.max(0,cursor);
     if(["ArrowDown","ArrowUp","Home","End"].includes(e.key)){
       const next=e.key==="Home"?0:e.key==="End"?visible.length-1:Math.max(0,Math.min(visible.length-1,cursor+(e.key==="ArrowDown"?1:-1)));
       if(e.shiftKey)toggle(next,true,true);
-      else {cursor=anchor=next;sync();updatePreview();}
+      else {cursor=anchor=next;syncRows();updatePreview();}
       reveal();
     }else if(e.key===" ")toggle(i,e.shiftKey,true);
     else if(e.key==="Enter")inspect(i);
