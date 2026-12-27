@@ -103,7 +103,8 @@ async function run(){
     ok(!jobs.length,"ime");
     $("pack").click();await send("C:/a/test.txt");$("list").querySelector(".sourceName").click();await tick(200);
     ok($("largePreview").open&&$("previewArea").querySelector("pre"),"source preview");
-    $("closePreview").click();
+    const closed=new Promise(resolve=>$("largePreview").addEventListener("close",resolve,{once:true}));
+    $("closePreview").click();await closed;
     $("packStart").click();ok($("outputDialog").open&&!$("compression").hidden,"compression options");
     $("formats").children[1].click();$("level").children[2].click();
     $("applyOutput").click();await tick();const job=jobs.pop().job;

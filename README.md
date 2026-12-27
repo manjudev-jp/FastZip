@@ -2,7 +2,7 @@
 
 Windows x64 で ZIP・7z・tar.gz を圧縮・展開できる日本語のデスクトップアプリです。書庫の処理には Rust、画面には Tauri 2 と WebView2 を使います。外部の圧縮ソフトは不要です。
 
-**[Windows x64 版をダウンロード（ZIP）](https://github.com/manjudev-jp/FastZip/releases/download/v0.8.0/FastZip-0.8.0-win-x64.zip)**　·　[リリース一覧](https://github.com/manjudev-jp/FastZip/releases)
+**[Windows x64 最新版をダウンロード](https://github.com/manjudev-jp/FastZip/releases/latest)**　·　[リリース一覧](https://github.com/manjudev-jp/FastZip/releases)　·　[ビルドとテスト](https://github.com/manjudev-jp/FastZip/actions/workflows/windows.yml)
 
 ダウンロードした ZIP をエクスプローラーで「すべて展開」し、`FastZip.exe` を起動してください。インストールは不要です。
 
@@ -109,6 +109,23 @@ Windows x64、論理プロセッサー16個、標準設定で測定しました�
 - 絶対パス、親フォルダーへの移動、Windows の予約名を含む書庫は拒否します。ファイルのアクセス権や代替データストリーム、すべての日時情報の保存は保証しません。
 - ファイルのウイルス検査機能はありません。信頼できないファイルを開く前に内容を確認してください。
 
+## GitHub Actions
+
+`main` へのプッシュ、`main` 宛てのプルリクエスト、手動実行で、Windows x64 の書式チェック、画面テスト、Clippy、Rust テスト、リリースビルド、配布 ZIP の検証を行います。成功した実行の「Artifacts」から `FastZip-windows-x64` を14日間ダウンロードできます。
+
+### 正式版を公開する手順
+
+1. `Cargo.toml` と `tauri.conf.json` のバージョンをそろえ、`cargo check` で `Cargo.lock` を更新します。README のバージョンや画面例も確認してください。
+2. 変更を `main` に反映し、上記のチェックが通ったコミットを確認します。
+3. そのコミットにバージョンタグを付けてプッシュします。次の例はバージョンが `0.8.1` の場合です。
+
+```sh
+git tag v0.8.1
+git push origin v0.8.1
+```
+
+`vX.Y.Z` のタグをプッシュすると、同じテストとビルドを実行し、タグ・設定・実行ファイルのバージョンが一致した場合だけ公開します。配布 ZIP、単体の `FastZip.exe`、`SHA256SUMS.txt` を下書きに添付してから正式公開します。既存のリリースは上書きしません。手動の「Run workflow」では公開しません。
+
 ## ビルドとテスト
 
 Rust stable（MSVC x64）、Visual Studio 2022 Build Tools の C++ ビルドツール、Windows SDK を用意します。x64 Native Tools Command Prompt で以下を実行してください。画面のファイルはビルド時に埋め込まれ、Node.js は不要です。
@@ -122,3 +139,11 @@ cargo clippy --release --locked --all-targets -- -D warnings
 生成物は `target\release\FastZip.exe` です。相互運用テストのみ Windows 同梱の `tar.exe` を使います。画面の回帰テストは `node tests/ui.cjs` で生成した `target/fastzip-check.html` を Edge で開きます。Tauri の応答をテストデータに置き換えて操作と処理要求を検証します。
 
 Rust の処理は `src/lib.rs`、`src/pack.rs`、`src/deflate.rs`、`src/extract.rs` にあります。ウィンドウとの接続は `src/main.rs`、日本語の画面とアイコンは `ui/`、テストは `tests/` にあります。
+
+CI と同じ画面テストと配布ファイル作成には、Node.js、Chrome、PowerShell 7 を使います。ビルド後にプロジェクトのルートで実行してください。出力先は `target/package/` です。
+
+```powershell
+npm ci --prefix tests --ignore-scripts
+node tests/headless.cjs
+./scripts/package.ps1
+```
