@@ -41,9 +41,21 @@ async function run(){
     const mode=location.hash.slice(1);
     await applyTheme(mode==="text"?"dark":"light");
     if(mode==="empty")return;
+    if(!mode){
+      window.pick=["C:/a/sample.txt"];
+      $("art").click();await tick();
+      ok(pack.items.length===1&&screen==="selection","drop area picker");
+      $("clear").click();window.pick=[];
+      $("history").click();ok($("dialog").open,"header history");$("close").click();
+    }
     await send("C:/Users/Test/Downloads/配布資料.zip");
     ok($("viewer").hidden&&$("searchBox").hidden&&!$("outputDialog").open,"list first");
     if(mode==="list")return;
+    if(!mode){
+      $("sortSize").click();$("sortSize").click();
+      ok($("sortSize").dataset.order==="降順"&&!$("sortName").dataset.order,"sort state");
+      $("sortName").click();
+    }
     row(mode==="text"?"はじめに.txt":"ロゴ.png").click();
     if(mode==="output"){$("start").click();return;}
     $("previewToggle").click();
