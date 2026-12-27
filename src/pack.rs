@@ -135,7 +135,7 @@ fn should_store(file: &mut (impl Read + Seek), size: u64) -> io::Result<bool> {
     const N: usize = 4096;
     let mut samples = [0; 5 * N];
     let offsets = [0, size / 4, size / 2, 3 * size / 4, size - N as u64];
-    for (sample, offset) in samples.chunks_exact_mut(N).zip(offsets) {
+    for (sample, offset) in samples.as_chunks_mut::<N>().0.iter_mut().zip(offsets) {
         file.seek(SeekFrom::Start(offset))?;
         file.read_exact(sample)?;
         // A strong byte bias already rules out incompressibility.
