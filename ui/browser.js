@@ -7,7 +7,7 @@ function showContextMenu(menu,e){
 }
 function createArchiveView(){
   const rows=$("archiveRows"), menu=$("entryMenu"), chosen=new Set();
-  const collator=new Intl.Collator("ja",{numeric:true}), height=48;
+  const collator=new Intl.Collator("ja",{numeric:true}), height=44;
   let path="",entries=[],prefix="",folder=[],visible=[],order="name",direction=1;
   let generation=0,loading=false,errorText="",first=-1,anchor=-1,cursor=-1;
   let bytes=0,visibleBytes=0,totalBytes=0,files=[],positions=new Map(),savedScroll=0;

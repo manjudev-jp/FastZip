@@ -8,8 +8,8 @@
 #matchCount {font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .filename mark {background:light-dark(#ffe394,#805814);color:inherit;border-radius:3px}
 .columns,#archiveSummary {justify-content:space-between;border-bottom:1px solid var(--line);padding:0 18px}
-.columns {gap:16px;height:46px;flex:none}
-.columns button {height:100%;font-size:14px;font-weight:600;position:relative;border-radius:0;padding:0 20px 0 0}
+.columns {gap:16px;height:40px;flex:none}
+.columns button {height:100%;font-size:13px;color:var(--muted);font-weight:500;position:relative;border-radius:0;padding:0 20px 0 0}
 .columns button::before,.columns button::after {content:"";position:absolute;right:4px;border:4px solid transparent}
 .columns button::before {bottom:calc(50% + 1px);border-bottom-color:var(--faint)}
 .columns button::after {top:calc(50% + 1px);border-top-color:var(--faint)}
@@ -24,7 +24,7 @@
 @media(forced-colors:active){#browser input[type=checkbox]{appearance:auto}}
 #archiveRows {min-height:0;flex:1;overflow:auto;scrollbar-gutter:stable}
 #archiveRows:focus-visible {outline:1px solid var(--action);outline-offset:-1px}
-.member {height:48px;display:flex;align-items:center;gap:12px;padding:0 20px;cursor:pointer;transition:background var(--switch)}
+.member {height:44px;display:flex;align-items:center;gap:12px;padding:0 20px;cursor:pointer;transition:background var(--switch)}
 .member:hover {background:var(--subtle)}
 .member.chosen {background:var(--selected)}
 .member>button {padding:0 4px;flex:1;justify-content:flex-start;font-weight:400;gap:10px}
@@ -41,7 +41,7 @@ i[data-kind=table] {color:var(--success)}
 .member button {font-weight:400}
 .member small {font-size:13px}
 .member.chosen:hover {background:var(--selected-hover)}
-.columns,#summary,#archiveSummary {background:var(--subtle)}
+.columns,#summary,#archiveSummary {background:var(--canvas)}
 #archiveSummary {border:0;border-top:1px solid var(--line);min-height:44px;color:var(--muted);font-size:12px;gap:4px}
 #unselect {font-size:12px;height:28px;color:var(--action);padding:0 6px}
 #emptyArchive {text-align:center;flex:1;padding:32px 24px;overflow-wrap:anywhere;overflow:auto}
