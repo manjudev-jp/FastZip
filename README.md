@@ -9,13 +9,13 @@ Windows x64 で ZIP・7z・tar.gz を圧縮・展開できる日本語のデス�
 
 配布する EXE は未署名です。右クリックメニューと既定のアプリの候補は、どちらの版でも FastZip の「Windows 連携」で任意に設定できます。
 
-![圧縮ファイルのファイル一覧と、選択した画像のプレビュー](docs/screenshots/preview.png)
+![圧縮ファイルの内容一覧と、選択した画像のプレビュー](docs/screenshots/preview.png)
 
 圧縮ファイルの中身を確認して、必要なファイルだけ展開できます。プレビューの幅は境界をドラッグして調整できます。
 
 | ファイルをドロップして圧縮 | プレビューを閉じて一覧を表示 |
 | :---: | :---: |
-| ![圧縮するファイルやフォルダーを選ぶ画面](docs/screenshots/home.png) | ![圧縮ファイルのファイル名とサイズの一覧](docs/screenshots/list.png) |
+| ![圧縮するファイルやフォルダーを選ぶ画面](docs/screenshots/home.png) | ![ファイル名とサイズの一覧](docs/screenshots/list.png) |
 | **選択した項目の展開設定** | **ダークテーマでテキストを確認** |
 | ![展開対象と保存先を指定する画面](docs/screenshots/extract.png) | ![ダークテーマのテキストプレビュー](docs/screenshots/text.png) |
 
@@ -112,7 +112,7 @@ Windows x64、論理プロセッサー16個、標準設定で測定しました�
 
 ## デザインシステム
 
-配布フォルダーの `FastZip-Design.html` をブラウザーで開くと、テーマ、選択操作、進捗、圧縮ファイルの開閉を試せます。見本では実際のファイルは扱いません。Windows のアニメーション効果がオフの場合とキーボード操作では動きを省略します。
+[Ant Design 6](https://ant.design/) を参考に、画面部品を HTML・CSS・JavaScript で実装しています。配布フォルダーの `FastZip-Design.html` をブラウザーで開くと、テーマ、選択操作、進捗、圧縮ファイルの開閉を試せます。見本では実際のファイルは扱いません。Windows のアニメーション効果がオフの場合とキーボード操作では動きを省略します。
 
 開発時は `design/index.html` を開いてください。本体と同じ `ui/system.css`、`ui/system.js`、`ui/archive.js` を読み込みます。見本を単独で配布するときは、プロジェクトのルートで `node design/export.cjs` を実行します。
 
@@ -151,7 +151,7 @@ cargo test --release --locked
 cargo clippy --release --locked --all-targets -- -D warnings
 ```
 
-生成物は `target\release\FastZip.exe` です。相互運用テストのみ Windows 同梱の `tar.exe` を使います。画面の回帰テストは `node tests/ui.cjs` で生成した `target/fastzip-check.html` を Edge で開きます。Tauri の応答をテストデータに置き換えて操作と処理要求を検証します。
+生成物は `target\release\FastZip.exe` です。相互運用テストのみ Windows 同梱の `tar.exe` を使います。`node tests/screenshots.cjs` で最小サイズと標準サイズの表示を確認し、README 用の画像を再生成できます。画面の回帰テストは `node tests/ui.cjs` で生成した `target/fastzip-check.html` を Edge で開きます。Tauri の応答をテストデータに置き換えて操作と処理要求を検証します。
 
 Rust の処理は `src/lib.rs`、`src/pack.rs`、`src/deflate.rs`、`src/extract.rs` にあります。ウィンドウとの接続は `src/main.rs`、日本語の画面とアイコンは `ui/`、テストは `tests/` にあります。
 
