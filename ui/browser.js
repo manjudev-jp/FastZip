@@ -20,7 +20,7 @@ function createArchiveView(){
     some.textContent=chosen.size?"選択した "+chosen.size.toLocaleString()+" 項目　"+size(bytes):"対象を選択してください";
     some.disabled=!chosen.size;
     some.hidden=!chosen.size&&!needsChoice();
-    all.textContent=loading?"書庫全体":("書庫全体　"+entries.length.toLocaleString()+" 項目　"+size(totalBytes));
+    all.textContent=loading?"圧縮ファイル全体":("圧縮ファイル全体　"+entries.length.toLocaleString()+" 項目　"+size(totalBytes));
     select.value=request==="all"||some.hidden?"all":"normal";
     select.disabled=some.hidden;
     select.onchange=()=>$("applyOutput").disabled=!canConfigure()||(select.value==="normal"&&!chosen.size);
@@ -113,7 +113,7 @@ function createArchiveView(){
       if(!node.directory){positions.set(i,files.length);files.push(i);}
     });
     cursor=visible.indexOf(current);
-    const message=loading?"書庫を読み込んでいます…":errorText||(visible.length?"":term?"一致する項目がありません":"空の書庫またはフォルダーです");
+    const message=loading?"圧縮ファイルを読み込んでいます…":errorText||(visible.length?"":term?"一致する項目がありません":"空の圧縮ファイルまたはフォルダーです");
     $("emptyArchive").hidden=!message;
     $("emptyArchive").textContent=message;
     rows.hidden=!!message;

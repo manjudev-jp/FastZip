@@ -82,7 +82,7 @@ pub fn contents(input: &Path, cancel: &AtomicBool) -> Result<Vec<Entry>> {
         ensure!(!cancel.load(Ordering::Relaxed), "読み込みを中止しました");
         ensure!(
             entries.len() < MAX_ITEMS && size <= MAX_BYTES - total,
-            "書庫が上限を超えています"
+            "圧縮ファイルが上限を超えています"
         );
         total += size;
         let path = normalized(name)?;
@@ -99,7 +99,7 @@ pub fn contents(input: &Path, cancel: &AtomicBool) -> Result<Vec<Entry>> {
     match Format::detect(input)? {
         Format::Zip => {
             let archive = zip::ZipArchive::new(input_reader)?;
-            ensure!(archive.len() <= MAX_ITEMS, "10万件を超える書庫です");
+            ensure!(archive.len() <= MAX_ITEMS, "10万件を超える圧縮ファイルです");
             for i in 0..archive.len() {
                 let f = archive.by_index_data(i)?;
                 let path = zip_name(f.name_raw(), || Ok(f.name()?.into_owned()))?;
@@ -259,7 +259,7 @@ pub fn preview(input: &Path, member: Option<&str>, cancel: &AtomicBool) -> Resul
             }
         }
     }
-    bail!("書庫内に項目が見つかりません")
+    bail!("圧縮ファイル内に項目が見つかりません")
 }
 // LZMA2 property 24 represents a 16 MiB dictionary. Keep solid blocks,
 // filter chains and larger dictionaries on the original serial path.
@@ -466,7 +466,7 @@ impl Target<'_, '_> {
         self.tracker.check()?;
         ensure!(
             self.visited < MAX_ITEMS && size <= MAX_BYTES - self.declared,
-            "書庫が上限を超えています"
+            "圧縮ファイルが上限を超えています"
         );
         self.visited += 1;
         self.declared += size;
@@ -543,7 +543,7 @@ impl Target<'_, '_> {
     fn zip(&mut self, file: &File) -> Result<()> {
         let mut archive = zip::ZipArchive::new(BufReader::with_capacity(BUFFER, file))?;
         let mut files = 0;
-        ensure!(archive.len() <= MAX_ITEMS, "10万件を超える書庫です");
+        ensure!(archive.len() <= MAX_ITEMS, "10万件を超える圧縮ファイルです");
         let mut matches = Vec::new();
         for i in 0..archive.len() {
             self.tracker.check()?;
@@ -645,12 +645,12 @@ impl Target<'_, '_> {
     fn seven(&mut self, file: &File) -> Result<()> {
         let mut source = BufReader::with_capacity(BUFFER, file);
         let archive = Archive::read_with_memory_limit(&mut source, &Password::empty(), 512 * 1024)?;
-        ensure!(archive.files.len() <= MAX_ITEMS, "10万件を超える書庫です");
+        ensure!(archive.files.len() <= MAX_ITEMS, "10万件を超える圧縮ファイルです");
         let mut wanted_blocks = HashSet::new();
         for (i, f) in archive.files.iter().enumerate() {
             ensure!(
                 !f.is_anti_item && (!f.has_windows_attributes || f.windows_attributes & 0x400 == 0),
-                "削除指定やリンクのある書庫は展開できません"
+                "削除指定やリンクのある圧縮ファイルは展開できません"
             );
             self.declared = self.declared.saturating_add(f.size);
             if let Some(set) = &self.selected {
@@ -848,7 +848,7 @@ pub(super) fn unpack(
                 .map_err(|_| anyhow::anyhow!("書き込みに失敗しました"))??;
         }
         result?;
-        ensure!(!missing, "書庫が変更されました。もう一度開いてください");
+        ensure!(!missing, "圧縮ファイルが変更されました。もう一度開いてください");
         Ok(())
     })?;
     tracker.check()?;

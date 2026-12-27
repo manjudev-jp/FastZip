@@ -206,7 +206,7 @@ impl Job {
             ensure!(matches!(self.level, 1 | 6 | 9), "圧縮レベルが無効です");
             pack::create(self, format, &mut tracker).context("圧縮できませんでした")?
         } else {
-            ensure!(self.inputs.len() == 1, "展開する書庫を1つ選んでください");
+            ensure!(self.inputs.len() == 1, "展開する圧縮ファイルを1つ選んでください");
             extract::unpack(self, &mut tracker, selected).context("展開できませんでした")?
         };
         Ok(Outcome {

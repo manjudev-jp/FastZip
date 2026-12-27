@@ -31,7 +31,7 @@ function sync(){
 sync();
 motion.onchange=sync;
 $("#reduce").onchange=()=>{reduced=$("#reduce").checked;sync();};
-for(const [key,label] of Object.entries({press:"ボタンを押す",switch:"選択を切り替える",arrive:"項目を表示する",unfold:"書庫を開閉する"})){
+for(const [key,label] of Object.entries({press:"ボタンを押す",switch:"選択を切り替える",arrive:"項目を表示する",unfold:"圧縮ファイルを開閉する"})){
   const row=document.createElement("div");
   row.innerHTML="<dt>"+label+"</dt><dd>"+getComputedStyle(root).getPropertyValue("--"+key)+"</dd>";
   $("#timing").append(row);

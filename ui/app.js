@@ -140,7 +140,7 @@ function list(){
     if(!f.directory)name.onclick=()=>preview.openFile(f);
     if(isArchive([f])){
       name.classList.add("can-open");
-      name.title="書庫の中身を表示　"+f.path;
+      name.title="圧縮ファイルの中身を表示　"+f.path;
       name.onclick=()=>openArchive(f);
       li.oncontextmenu=e=>{
         e.preventDefault();
@@ -175,7 +175,7 @@ function openArchive(file){
 }
 function pose(drag=false){
   $("stage").dataset.pose=drag?"ready":extracting()?"open":"rest";
-  $("title").textContent=drag?"ここで離してください":extracting()?"書庫をドロップ":"ファイルをドロップ";
+  $("title").textContent=drag?"ここで離してください":extracting()?"圧縮ファイルをドロップ":"ファイルをドロップ";
   $("drop").hidden=!drag || screen==="empty";
 }
 function settings(){
@@ -238,7 +238,7 @@ function render(next=current.items.length?(extracting()?"browser":"selection"):"
   $("unpack").setAttribute("aria-pressed",String(ext));
   $("pack").disabled=$("unpack").disabled=busy();
   $("hint").textContent=ext?"ZIP・7z・tar.gz の中身を表示します":"フォルダーや複数のファイルもまとめて圧縮できます";
-  $("files").querySelector("span").textContent=ext?"書庫を開く":"ファイルを選択";
+  $("files").querySelector("span").textContent=ext?"圧縮ファイルを開く":"ファイルを選択";
   $("folders").hidden=$("addFolder").hidden=$("add").hidden=$("more").hidden=ext;
   $("start").disabled=true;
   $("applyOutput").disabled=false;
@@ -297,7 +297,7 @@ async function add(paths,auto=false,quick=false){
   const single=isArchive(fresh);
   if(auto) current=single?unpack:pack;
   if(extracting()) {
-    if(!single) return dialog("書庫を選択してください","ZIP、7z、tar.gz の書庫を1つ選んでください。");
+    if(!single) return dialog("圧縮ファイルを選択してください","ZIP、7z、tar.gz の圧縮ファイルを1つ選んでください。");
     browser.reset();
     if(current.items.length) current.name="";
     current.items=fresh;

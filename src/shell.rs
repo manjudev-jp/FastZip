@@ -92,7 +92,7 @@ fn candidate(hive: &RegKey, exe: &str, on: bool) -> io::Result<()> {
             return Err(io::Error::other("FastZip は既に別の場所で登録されています"));
         }
         let key = claim(hive, &prog)?;
-        key.set_value("", &"FastZip 書庫")?;
+        key.set_value("", &"FastZip 圧縮ファイル")?;
         key.create_subkey("DefaultIcon")?
             .0
             .set_value("", &format!(r#""{exe}",0"#))?;
@@ -101,7 +101,7 @@ fn candidate(hive: &RegKey, exe: &str, on: bool) -> io::Result<()> {
             .set_value("", &format!(r#""{exe}" --open "%1""#))?;
         let cap = claim(hive, CAPABILITIES)?;
         cap.set_value("ApplicationName", &"FastZip")?;
-        cap.set_value("ApplicationDescription", &"書庫の表示・圧縮・展開")?;
+        cap.set_value("ApplicationDescription", &"圧縮ファイルの表示・圧縮・展開")?;
         let types = cap.create_subkey("FileAssociations")?.0;
         for ext in [".zip", ".7z", ".tgz"] {
             types.set_value(ext, &PROG_ID)?;

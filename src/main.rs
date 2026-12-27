@@ -46,7 +46,7 @@ async fn browse(path: PathBuf, worker: State<'_, Worker>) -> Result<Vec<Entry>, 
         old.store(true, Ordering::Relaxed);
     }
     tauri::async_runtime::spawn_blocking(move || {
-        fastzip::contents(&path, &flag).map_err(|e| format!("書庫を開けませんでした。{e:#}"))
+        fastzip::contents(&path, &flag).map_err(|e| format!("圧縮ファイルを開けませんでした。{e:#}"))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -108,8 +108,8 @@ async fn choose(window: Window, kind: String) -> Vec<PathBuf> {
     let dialog = rfd::FileDialog::new().set_parent(&window);
     match kind.as_str() {
         "archive" => dialog
-            .set_title("展開する書庫を選択")
-            .add_filter("書庫", &["zip", "7z", "tar.gz", "tgz"])
+            .set_title("展開する圧縮ファイルを選択")
+            .add_filter("圧縮ファイル", &["zip", "7z", "tar.gz", "tgz"])
             .add_filter("すべてのファイル", &["*"])
             .pick_file()
             .into_iter()

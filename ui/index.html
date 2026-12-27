@@ -19,15 +19,15 @@
   <div class="brand inline"><img width="36" height="36" src="brand.png" alt="">FastZip</div>
   <nav class="tabs" aria-label="操作">
     <button id="pack" aria-pressed="true"><i data-icon="pack"></i>圧縮</button>
-    <button id="unpack" aria-pressed="false" title="書庫を開く・展開"><i data-icon="unpack"></i>書庫を開く</button>
+    <button id="unpack" aria-pressed="false" title="圧縮ファイルを開く・展開"><i data-icon="unpack"></i>圧縮ファイルを開く</button>
   </nav>
   <div class="inline tools">
     <button id="moreTools" class="icon" aria-label="その他" title="その他" popovertarget="toolsMenu"><i data-icon="dots"></i></button>
   </div>
 </header>
 <div popover id="toolsMenu" aria-label="その他">
-  <button id="other" hidden><i data-icon="folder"></i>別の書庫を開く</button>
-  <button id="closeArchive" hidden><i data-icon="x"></i>書庫を閉じる</button>
+  <button id="other" hidden><i data-icon="folder"></i>別の圧縮ファイルを開く</button>
+  <button id="closeArchive" hidden><i data-icon="x"></i>圧縮ファイルを閉じる</button>
   <button id="history"><i data-icon="history"></i>今回の履歴</button>
   <button id="theme"><i data-icon="system"></i>テーマ<i data-icon="right"></i></button>
   <button id="integration"><i data-icon="settings"></i>Windows 連携</button>
@@ -65,7 +65,7 @@
     <div id="browser" class="appear" hidden>
       <div class="inline toolbar">
         <button class="icon" id="up" hidden title="1つ上の階層へ" aria-label="1つ上の階層へ"><i data-icon="arrow"></i></button>
-        <button class="ellipsis" id="root" title="書庫の先頭へ"><i data-icon="archive"></i><span class="ellipsis"></span></button>
+        <button class="ellipsis" id="root" title="圧縮ファイルの先頭へ"><i data-icon="archive"></i><span class="ellipsis"></span></button>
         <button class="icon" id="find" title="検索 (Ctrl+F)" aria-label="検索" aria-controls="searchBox" aria-expanded="false"><i data-icon="search"></i></button>
         <button id="previewToggle" aria-pressed="false" title="プレビューを切り替え" aria-label="プレビュー" aria-controls="viewer"><i data-icon="pane"></i><span>プレビュー</span></button>
         <button class="primary" id="start" disabled aria-haspopup="dialog"><i data-icon="unpack"></i>展開</button>
@@ -80,13 +80,13 @@
         <input type="checkbox" id="all" aria-label="表示中の項目をすべて選択">
         <button id="sortName">名前 ↑</button><button id="sortSize">サイズ</button>
       </div>
-      <div id="archiveRows" tabindex="0" role="listbox" aria-multiselectable="true" aria-label="書庫の内容"></div>
+      <div id="archiveRows" tabindex="0" role="listbox" aria-multiselectable="true" aria-label="圧縮ファイルの内容"></div>
       <p id="emptyArchive" role="status"></p>
       <div class="inline" id="archiveSummary"><span id="itemsLabel" aria-live="polite"></span><button id="unselect">選択を解除</button></div>
     </div>
     <div id="archiveMenu" popover>
       <button id="showArchive"><i data-icon="archive"></i>中身を表示</button>
-      <button id="extractArchive"><i data-icon="unpack"></i>書庫と同じ場所に展開</button>
+      <button id="extractArchive"><i data-icon="unpack"></i>圧縮ファイルと同じ場所に展開</button>
       <button id="chooseExtract"><i data-icon="folder"></i>展開先を指定…</button>
     </div>
     <div id="entryMenu" popover>
@@ -108,8 +108,8 @@
       <p id="resultPath"></p>
       <p id="details"></p>
       <button class="secondary" id="reveal"><i data-icon="folder"></i>フォルダーを開く</button>
-      <button id="viewResult"><i data-icon="archive"></i>書庫の中身を表示</button>
-      <button id="returnArchive" hidden><i data-icon="archive"></i>書庫に戻る</button>
+      <button id="viewResult"><i data-icon="archive"></i>圧縮ファイルの中身を表示</button>
+      <button id="returnArchive" hidden><i data-icon="archive"></i>圧縮ファイルに戻る</button>
       <button id="again" class="primary"><i data-icon="plus"></i>次のファイルを選ぶ</button>
     </div>
     <div id="drop" hidden><i data-icon="plus"></i>ここにドロップ</div>
@@ -188,7 +188,7 @@
   <div id="stopPanel" hidden><p>処理を中止しますか？</p><div class="inline"><button id="keepGoing" class="secondary">続ける</button><button id="stopJob" class="primary">中止する</button></div></div>
   <div id="windows" hidden>
     <label class="toggle">右クリックメニューに追加<input type="checkbox" id="menu" role="switch"></label>
-    <p>書庫を右クリックして中身を表示するか、同じ場所の新しいフォルダーにすぐ展開できます。ファイルやフォルダーは ZIP に圧縮できます。対象は1項目です。Windows 11 では「その他のオプションを確認」に表示される場合があります。</p>
+    <p>圧縮ファイルを右クリックして中身を表示するか、同じ場所の新しいフォルダーにすぐ展開できます。ファイルやフォルダーは ZIP に圧縮できます。対象は1項目です。Windows 11 では「その他のオプションを確認」に表示される場合があります。</p>
     <label class="toggle">既定のアプリの候補に登録<input type="checkbox" id="candidate" role="switch"></label>
     <p>ZIP・7z・tgz を開いたときに中身を表示するには、Windows の設定で FastZip を選んでください。既定のアプリは自動では変わりません。</p>
     <button class="secondary" id="defaultApps">既定のアプリを設定<i data-icon="arrow"></i></button>
@@ -196,11 +196,11 @@
   </div>
   <div id="guide" hidden>
     <h3>圧縮する</h3><p>ファイルを追加して「圧縮」を押し、形式と保存先を確認して「圧縮する」を押します。</p>
-    <h3>プレビュー</h3><p>書庫の一覧で「プレビュー」を押すと右側に表示されます。境界をドラッグして幅を調整できます。ダブルクリックか Enter で大きく表示し、Esc で戻ります。</p>
-    <h3>書庫を開く・展開する</h3><p>「書庫を開く」で ZIP・7z・tar.gz（.tgz）を開き、「展開」で対象と展開先を確認します。チェックした項目は検索・階層移動後も残ります。</p>
+    <h3>プレビュー</h3><p>圧縮ファイルの一覧で「プレビュー」を押すと右側に表示されます。境界をドラッグして幅を調整できます。ダブルクリックか Enter で大きく表示し、Esc で戻ります。</p>
+    <h3>圧縮ファイルを開く・展開する</h3><p>「圧縮ファイルを開く」で ZIP・7z・tar.gz（.tgz）を開き、「展開」で対象と展開先を確認します。チェックした項目は検索・階層移動後も残ります。</p>
     <h3>エクスプローラーから使う</h3><p>右上の「…」から「Windows 連携」を開くと、右クリックメニューを追加できます。</p>
-    <h3>ショートカット</h3><p>Ctrl + O でファイル選択、Ctrl + F で書庫内検索、Ctrl + Enter で圧縮・展開設定を開きます。</p>
-    <p class="note">履歴はアプリの終了時に消えます。暗号化書庫やリンクの展開には対応していません。1回の上限は合計64 GiB、10万項目です。</p>
+    <h3>ショートカット</h3><p>Ctrl + O でファイル選択、Ctrl + F で圧縮ファイル内検索、Ctrl + Enter で圧縮・展開設定を開きます。</p>
+    <p class="note">履歴はアプリの終了時に消えます。暗号化された圧縮ファイルやリンクの展開には対応していません。1回の上限は合計64 GiB、10万項目です。</p>
   </div>
   <ul id="recent" hidden></ul>
 </dialog>
