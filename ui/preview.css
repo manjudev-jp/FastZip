@@ -74,7 +74,6 @@
   body {--gutter:8px}
   #stage {min-height:0}
   #empty {margin:6px}
-  #art {width:170px}
   #empty .buttons {flex-wrap:wrap;justify-content:center;margin-top:12px}
 }
 @media(max-width:485px){
@@ -107,5 +106,4 @@
   #viewer #previewContent .toolbar {padding:2px 8px}
   #viewer #previewDetails #stepper,#viewer #previewMeta {display:none}
   #viewer #previewName {font-size:13px}
-  #empty #art {width:min(160px,35vh)}
 }
