@@ -1,6 +1,7 @@
 "use strict";
 const FZ = (() => {
   const symbols = {
+    inbox:"M3 11l3-7h12l3 7v9H3zM3 11h5l2 3h4l2-3h5",
     dots:"M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
     pane:"M3 4h18v16H3zM13 4v16M6 9h4m-4 4h4",
     minus:"M5 12h14",

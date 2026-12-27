@@ -175,7 +175,7 @@ function openArchive(file){
 }
 function pose(drag=false){
   $("stage").dataset.pose=drag?"ready":extracting()?"open":"rest";
-  $("title").textContent=drag?"ここで離してください":extracting()?"圧縮ファイルをドロップ":"ファイルをドロップ";
+  $("title").textContent=drag?"ここで離してください":extracting()?"圧縮ファイルをドラッグ＆ドロップ":"ファイルをドラッグ＆ドロップ";
   $("drop").hidden=!drag || screen==="empty";
 }
 function settings(){
@@ -237,7 +237,7 @@ function render(next=current.items.length?(extracting()?"browser":"selection"):"
   $("pack").setAttribute("aria-pressed",String(!ext));
   $("unpack").setAttribute("aria-pressed",String(ext));
   $("pack").disabled=$("unpack").disabled=busy();
-  $("hint").textContent=ext?"ZIP・7z・tar.gz の中身を表示します":"フォルダーや複数のファイルもまとめて圧縮できます";
+  $("hint").textContent=ext?"ZIP・7z・tar.gz の中身を表示します":"ファイルやフォルダーをまとめて ZIP・7z・tar.gz に圧縮できます";
   $("files").querySelector("span").textContent=ext?"圧縮ファイルを開く":"ファイルを選択";
   $("folders").hidden=$("addFolder").hidden=$("add").hidden=$("more").hidden=ext;
   $("start").disabled=true;
@@ -324,6 +324,9 @@ async function choose(kind){
     } else await add(paths,kind==="file" && !current.items.length);
   } catch(e) {error(e);} finally {picking=false;}
 }
+$("empty").onclick=e=>{
+  if(!e.target.closest("button"))$("files").click();
+};
 $("files").onclick=$("add").onclick=()=>choose(extracting()?"archive":"file");
 $("folders").onclick=$("addFolder").onclick=()=>choose("folder");
 $("destination").onclick=()=>choose("destination");

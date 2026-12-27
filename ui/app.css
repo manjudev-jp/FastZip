@@ -4,21 +4,18 @@ body {
   --space:clamp(14px,2.8vh,24px);
 }
 header,.toolbar,#summary,.section-title {display:flex;align-items:center;justify-content:space-between}
-header {padding:14px var(--gutter);flex:none;gap:22px}
-.brand {gap:9px;font:700 22px/1 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.7px}
-.brand img {object-fit:contain}
-.tabs {padding-left:22px;gap:4px;position:relative}
-.tabs::before {content:"";position:absolute;left:0;height:24px;border-left:1px solid var(--stroke)}
-.tabs button {gap:8px;font-weight:500;font-size:15px;height:38px;padding:0 18px}
-.tabs button[aria-pressed=true] {background:light-dark(#dfebff,#253958);color:var(--action)}
-.tabs button::after {bottom:1px;height:2px;width:21px}
-.tabs i svg {width:20px;height:20px}
-.tools {margin-left:auto;gap:6px;color:var(--muted)}
-#toolsMenu,#schemes {position:fixed;inset:56px var(--gutter) auto auto;margin:0;padding:5px;width:225px}
+header {height:64px;padding:0 var(--gutter);flex:none;gap:40px;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand {gap:10px;font:600 20px/1 "Segoe UI",sans-serif;letter-spacing:-.5px}
+.brand img {width:32px;height:32px;object-fit:contain}
+.tabs {height:100%;border:none}
+.tabs button {height:100%}
+.tools {margin-left:auto;gap:8px;color:var(--muted)}
+.tools svg {width:18px;height:18px}
+#toolsMenu,#schemes {position:fixed;inset:56px var(--gutter) auto auto;margin:0;padding:4px;width:232px}
 #toolsMenu button {width:100%;justify-content:flex-start;gap:12px;font-weight:400}
 #toolsMenu #theme i:last-child {margin-left:auto}
 #toolsMenu #integration {border-top:1px solid var(--line)}
-main {display:grid;flex:1;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:0 var(--gutter) var(--gutter)}
+main {display:grid;flex:1;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:var(--gutter)}
 main:has(#viewer:not([hidden])) {grid-template-columns:minmax(0,var(--list,.66fr)) 14px minmax(0,var(--preview,.34fr))}
 #splitter {display:grid;place-items:center;cursor:col-resize;touch-action:none}
 #splitter::before {content:"";width:4px;height:42px;background:var(--stroke);border-radius:4px;transition:background var(--switch)}
@@ -50,9 +47,18 @@ main:has(#viewer:not([hidden])) {grid-template-columns:minmax(0,var(--list,.66fr
 #schemes i:last-child {margin-left:auto;color:var(--action)}
 #schemes [aria-pressed=false] i:last-child {visibility:hidden}
 #stage {position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:100%;grid-template-rows:100%}
-#empty {margin:14px;border-radius:10px;border:1.5px dashed light-dark(#adc4ed,#485d7d);
-  background:radial-gradient(ellipse at 50% 32%,light-dark(#e0ecff,#253d62),transparent 61%),light-dark(#f8fbff,#1a212c)}
 #empty,#working,#done,#drop {display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+#empty {margin:24px;cursor:pointer;border:1px dashed var(--stroke);border-radius:8px;background:var(--subtle);transition:border-color var(--unfold),background var(--unfold)}
+#empty:hover,#stage[data-pose=ready] #empty {border-color:var(--action)}
+#stage[data-pose=ready] #empty {background:var(--selected)}
+#art {color:var(--action);margin-bottom:16px;transition:transform var(--unfold) var(--enter)}
+#art svg {width:56px;height:56px;stroke-width:1.6}
+#stage[data-pose=ready] #art {transform:translateY(-6px)}
+#title {font-size:18px;font-weight:500}
+#hint {margin-top:4px;color:var(--muted)}
+.buttons {gap:8px;margin-top:24px}
+.buttons button {height:40px;font-size:16px;border-radius:8px}
+#drop {display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
 #empty {padding:12px 6px 24px}
 #art {width:clamp(230px,45vh,336px);position:relative;margin-bottom:12px;display:grid;place-items:center}
 .archive-art {width:100%;max-width:100%}
@@ -110,10 +116,10 @@ dialog .toolbar {padding:12px 18px 12px 24px}
 #recent {max-height:55vh}
 @media(max-height:620px) {
   body {--space:12px;--gutter:16px}
-  header {padding:8px var(--gutter) 12px}
+  header {height:56px}
   .setting h3,.setting label {margin-bottom:5px}
   .section-title {margin-top:-2px}
-  #art {width:236px}
+  #empty {margin:16px}
   #formats button {height:42px}
   .section-title {padding-bottom:4px}
 }
