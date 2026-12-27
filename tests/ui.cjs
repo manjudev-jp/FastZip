@@ -72,7 +72,10 @@ async function run(){
       window.pick=["C:/a/sample.txt"];
       $("files").click();await tick();
       ok(pack.items.length===1&&screen==="selection","file picker");
-      $("clear").click();window.pick=[];
+      $("home").click();await tick();
+      local("写真").firstChild.click();$("pack").click();
+      ok(pack.items.length===1&&pack.items[0].directory,"new selection excludes old list");
+      $("dismissOutput").click();$("clear").click();window.pick=[];
       $("history").click();ok($("dialog").open,"header history");$("close").click();
     }
     await send("C:/Users/Test/Downloads/配布資料.zip");

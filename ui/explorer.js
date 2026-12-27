@@ -82,7 +82,7 @@ function createExplorer(){
     $("localAll").checked=!!count&&count===items.length;
     $("localAll").indeterminate=!!count&&count<items.length;
     $("localCount").textContent=items.length.toLocaleString()+" 項目"+(count?"　"+count.toLocaleString()+" 項目を選択":"")+(folder?.skipped?"　読込不可 "+folder.skipped+" 件":"");
-    $("hint").textContent=count?"Esc で選択を解除":"ファイルをドロップして追加";
+    $("hint").textContent=count?"Esc で選択を解除":pack.items.length?"圧縮リストに "+pack.items.length+" 項目　「圧縮」で再開":"ファイルをドロップして追加";
     rows.removeAttribute("aria-activedescendant");
     for(const el of rows.querySelectorAll(".localRow")){
       const i=+el.dataset.index,checked=selected.has(items[i]);
@@ -182,13 +182,18 @@ function createExplorer(){
     direction=order===b.dataset.sort?-direction:1;order=b.dataset.sort;sort();
   };
   function compress(){
-    if(!selected.size)return choose("file");
-    const paths=new Set(pack.items.map(f=>f.path));
-    pack.items.push(...[...selected].filter(f=>!paths.has(f.path)));
+    if(loading)return;
+    if(!selected.size){
+      if(!pack.items.length)return choose("file");
+      current=pack;render();return;
+    }
+    // Only the visible selection belongs to a direct compression command.
+    pack.items=[...selected];pack.name="";
     current=pack;render();configure();
   }
   $("localPack").onclick=()=>{$("localMenu").hidePopover();compress();};
-  return {visit,compress,extract(){
+  return {visit,compress,sync,extract(){
+    if(loading)return;
     if(!selected.size)return choose("archive");
     if(!isArchive([...selected]))return notice("展開する圧縮ファイルを1つ選んでください");
     openArchive([...selected][0]);configure("all");

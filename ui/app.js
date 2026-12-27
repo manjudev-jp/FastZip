@@ -245,6 +245,7 @@ function render(next=current.items.length?(extracting()?"browser":"selection"):"
   $("pack").title=screen==="empty"?"選択した項目を圧縮":"圧縮リスト";
   $("pack").lastChild.textContent=screen==="empty"?"圧縮":"圧縮リスト";
   $("unpack").lastChild.textContent=screen==="empty"?"展開":"圧縮ファイルを開く";
+  if(screen==="empty")explorer.sync();
   $("start").disabled=true;
   $("applyOutput").disabled=false;
   pose();
