@@ -14,6 +14,13 @@ function mock(){
     core:{invoke:async(name,args)=>{
       if(name==="launch") return ["auto",[]];
       if(name==="choose")return window.pick;
+      if(name==="places")return ["downloads","desktop","documents","pictures","home"].map(k=>[k,"C:/Users/Test/"+k]);
+      if(name==="folder"){
+        const files=["プロジェクト資料","写真","配布資料.zip","デザイン素材.7z","会議メモ.txt","売上レポート.xlsx","旅行の記録.jpg","請求書.pdf","バックアップ.tar.gz","ロゴ.png","契約書.docx","仕様書.pdf"];
+        return {path:args.path,parent:"C:/Users/Test",skipped:0,items:files.map((n,i)=>({
+          path:args.path+"/"+n,directory:i<2,size:(i+1)*231374,modified:1797540000-i*162540
+        }))};
+      }
       if(name==="browse"){
         if(args.path.endsWith("bad.zip"))throw "破損しています";
         return (args.path.endsWith("many.zip")?Array.from({length:500},(_,i)=>"image"+i+".jpg"):list)
@@ -42,9 +49,24 @@ async function run(){
     await applyTheme(mode==="text"?"dark":"light");
     if(mode==="empty")return;
     if(!mode){
+      const local=name=>[...document.querySelectorAll(".localRow")].find(el=>el.title===name);
+      ok(local("写真")&&local("配布資料.zip"),"local files");
+      local("写真").dispatchEvent(new MouseEvent("dblclick"));await tick();
+      ok($("crumbs").lastChild.textContent==="写真","folder navigation");
+      $("back").click();await tick();
+      ok($("back").disabled,"back");
+      $("localSearch").value=".ZIP";$("localSearch").dispatchEvent(new Event("input"));
+      ok(document.querySelectorAll(".localRow").length===1,"filter local files");
+      local("配布資料.zip").firstChild.click();$("unpack").click();await tick();
+      ok(screen==="browser"&&$("outputDialog").open&&$("scope").value==="all","direct extraction");
+      $("dismissOutput").click();$("closeArchive").click();
+      $("refresh").click();await tick();
+      local("写真").firstChild.click();local("会議メモ.txt").firstChild.click();$("pack").click();
+      ok(pack.items.length===2&&$("outputDialog").open,"direct compression");
+      $("dismissOutput").click();$("clear").click();
       window.pick=["C:/a/sample.txt"];
-      $("art").click();await tick();
-      ok(pack.items.length===1&&screen==="selection","drop area picker");
+      $("files").click();await tick();
+      ok(pack.items.length===1&&screen==="selection","file picker");
       $("clear").click();window.pick=[];
       $("history").click();ok($("dialog").open,"header history");$("close").click();
     }
@@ -102,9 +124,9 @@ async function run(){
     ok($("scope").value==="all"&&$("destination").title==="D:/old","all selected");
     $("dismissOutput").click();ok(!unpack.destination,"restore output");
     unpack.destination="D:/old";
-    $("closeArchive").click();$("pack").click();await send("C:/a/one.txt");await send("C:/x/test.zip");
+    $("closeArchive").click();window.pick=[];await send("C:/a/one.txt");await send("C:/x/test.zip");
     ok(pack.items.length===2&&screen==="selection","zip added");
-    $("unpack").click();await send("C:/b/b.zip","C:/c/c.zip");
+    window.pick=["C:/x/one.zip"];$("unpack").click();await tick();window.pick=[];await send("C:/b/b.zip","C:/c/c.zip");
     ok($("dialog").open&&pack.items.length===2&&current===unpack,"multiple zip rejected");
     $("close").click();$("pack").click();
     $("list").lastChild.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true}));$("extractArchive").click();await tick();
@@ -118,7 +140,7 @@ async function run(){
     key($("archiveRows"),"a",{ctrlKey:true});ok(browser.selected().length===500,"select all");
     $("unselect").click();key($("archiveRows"),"Enter",{ctrlKey:true,isComposing:true});
     ok(!jobs.length,"ime");
-    $("pack").click();await send("C:/a/test.txt");$("list").querySelector(".sourceName").click();await tick(200);
+    $("home").click();await send("C:/a/test.txt");$("list").querySelector(".sourceName").click();await tick(200);
     ok($("largePreview").open&&$("previewArea").querySelector("pre"),"source preview");
     const closed=new Promise(resolve=>$("largePreview").addEventListener("close",resolve,{once:true}));
     $("closePreview").click();await closed;

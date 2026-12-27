@@ -14,7 +14,7 @@ async function capture(){
     for(const [width,height] of [[760,558],[1040,700]]){
       await page.setViewportSize({width,height});
       for(const [name,mode,ready] of [
-        ["home","empty","#empty"],
+        ["home","empty",".localRow"],
         ["list","list",".member"],
         ["preview","image","#previewArea img"],
         ["text","text","#previewArea pre"],
