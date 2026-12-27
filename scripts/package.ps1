@@ -51,5 +51,6 @@ $checksums = foreach ($file in $archive, (Join-Path $out 'FastZip.exe')) {
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant()
     "$hash  $([IO.Path]::GetFileName($file))"
 }
-$checksums | Set-Content -Encoding ascii (Join-Path $out 'SHA256SUMS.txt')
+# The Ubuntu publisher reads this manifest with GNU sha256sum.
+[IO.File]::WriteAllText((Join-Path $out 'SHA256SUMS.txt'), ($checksums -join "`n") + "`n", [Text.Encoding]::ASCII)
 $checksums
