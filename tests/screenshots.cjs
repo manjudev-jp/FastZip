@@ -18,7 +18,9 @@ async function capture(){
         ["list","list",".member"],
         ["preview","image","#previewArea img"],
         ["text","text","#previewArea pre"],
-        ["extract","output","#outputDialog[open]"]
+        ["extract","output","#outputDialog[open]"],
+        ["compress","compress","#outputDialog[open]"],
+        ["working","working","#working"],["done","done","#done"]
       ]){
         await page.goto("about:blank");
         await page.goto(url+"#"+mode);
@@ -33,7 +35,7 @@ async function capture(){
           }
         });
         if(errors.length)throw errors[0];
-        const dir=width===760?"target":"docs/screenshots";
+        const dir=width===760||name===mode?"target":"docs/screenshots";
         await page.screenshot({path:dir+"/"+name+".png"});
       }
     }

@@ -48,6 +48,17 @@ async function run(){
     const mode=location.hash.slice(1);
     await applyTheme(mode==="text"?"dark":"light");
     if(mode==="empty")return;
+    if(["compress","working","done"].includes(mode)){
+      await send("C:/Users/Test/Documents/企画書.pdf","C:/Users/Test/Documents/見積書.xlsx");
+      $("packStart").click();
+      if(mode==="compress")return;
+      if(mode==="working"){
+        $("dismissOutput").click();render("working");
+        $("state").textContent="圧縮しています";
+        progress({name:"企画書.pdf",items:2,bytes:754032,total:1600234});
+      }else $("applyOutput").click();
+      return;
+    }
     if(!mode){
       const local=name=>[...document.querySelectorAll(".localRow")].find(el=>el.title===name);
       $("shortcuts").children[1].click();await tick();
