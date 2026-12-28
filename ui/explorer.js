@@ -31,7 +31,7 @@ function createExplorer(){
   }
   async function visit(path,back=false){
     if(!path)return;
-    const id=++token;
+    const id=++token, leaveArchive=screen==="browser";
     loading=true;rows.setAttribute("aria-busy","true");
     $("localCount").textContent="読み込み中…";
     try{
@@ -46,6 +46,7 @@ function createExplorer(){
         f.type=f.directory?"フォルダー":archive.test(f.name)?"圧縮ファイル":ext?ext.toUpperCase()+" ファイル":"ファイル";
       }
       search.value="";address();sort(false);
+      if(leaveArchive&&screen==="browser")$("archiveBack").click();
     }catch(e){
       if(id!==token)return;
       if(folder){sync();notice(String(e));}
@@ -71,10 +72,13 @@ function createExplorer(){
     if(!keep)selected.clear();
     anchor=keep?items.indexOf(start):-1;
     cursor=keep?items.indexOf(focused):-1;
-    first=-1;rows.scrollTop=0;
+    first=-1;rows.scrollTop=0;updatePreview();
     $("localMessage").textContent=items.length?"":term?"一致する項目がありません":"このフォルダーは空です";
     paint();
     if(cursor>=0){rows.scrollTop=Math.max(0,cursor*height-rows.clientHeight/2);paint();}
+  }
+  function updatePreview(){
+    if(screen==="empty"||screen==="selection")preview.show(items[cursor]||null);
   }
   function sync(){
     const count=selected.size;
@@ -82,7 +86,7 @@ function createExplorer(){
     $("localAll").checked=!!count&&count===items.length;
     $("localAll").indeterminate=!!count&&count<items.length;
     $("localCount").textContent=items.length.toLocaleString()+" 項目"+(count?"　"+count.toLocaleString()+" 項目を選択":"")+(folder?.skipped?"　読込不可 "+folder.skipped+" 件":"");
-    $("hint").textContent=count?"Esc で選択を解除":pack.items.length?"圧縮リストに "+pack.items.length+" 項目　「圧縮」で再開":"ファイルをドロップして追加";
+    $("hint").textContent=count?(screen==="selection"?"「追加」で圧縮リストに追加":"Esc で選択を解除"):screen==="selection"?"ドロップで追加":pack.items.length?"圧縮リストに "+pack.items.length+" 項目　「圧縮」で再開":"ファイルをドロップして追加";
     rows.removeAttribute("aria-activedescendant");
     for(const el of rows.querySelectorAll(".localRow")){
       const i=+el.dataset.index,checked=selected.has(items[i]);
@@ -99,7 +103,7 @@ function createExplorer(){
       anchor=i;
       if(!selected.delete(items[i]))selected.add(items[i]);
     }
-    cursor=i;sync();
+    cursor=i;sync();updatePreview();
   }
   function open(f){
     if(!f||loading)return;
@@ -124,7 +128,7 @@ function createExplorer(){
       if(e.target!==check&&!e.ctrlKey&&!e.shiftKey&&label.contains(e.target)&&isArchive([f]))return open(f);
       selectItem(i,e.ctrlKey||e.target===check,e.shiftKey);
     };
-    el.ondblclick=e=>{if(e.target!==check&&screen==="empty")open(f);};
+    el.ondblclick=e=>{if(e.target!==check)open(f);};
     el.oncontextmenu=e=>{
       e.preventDefault();
       if(!selected.has(f))selectItem(i,false,false);
@@ -152,11 +156,11 @@ function createExplorer(){
   rows.onscroll=paint;
   new ResizeObserver(()=>{first=-1;paint();}).observe(rows);
   function selectAll(on){
-    selected.clear();if(on)for(const f of items)selected.add(f);sync();
+    selected.clear();if(on)for(const f of items)selected.add(f);else cursor=-1;sync();updatePreview();
   }
   $("localAll").onchange=e=>selectAll(e.target.checked);
   rows.onkeydown=e=>{
-    if(e.isComposing)return;
+    if(e.isComposing||e.ctrlKey&&e.key==="Enter")return;
     if(e.ctrlKey&&e.key.toLowerCase()==="a")selectAll(true);
     else if(e.key==="Escape")selectAll(false);
     else if(e.key==="Backspace")$("parent").click();
@@ -189,10 +193,10 @@ function createExplorer(){
     }
     // Only the visible selection belongs to a direct compression command.
     pack.items=[...selected];pack.name="";
-    current=pack;render();configure();
+    selectAll(false);current=pack;render();configure();
   }
   $("localPack").onclick=()=>{$("localMenu").hidePopover();compress();};
-  return {visit,compress,sync,extract(){
+  return {visit,compress,sync,deselect:()=>selectAll(false),updatePreview,selection:()=>[...selected],extract(){
     if(loading)return;
     if(!selected.size)return choose("archive");
     if(!isArchive([...selected]))return notice("展開する圧縮ファイルを1つ選んでください");

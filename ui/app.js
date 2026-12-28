@@ -124,7 +124,7 @@ function list(){
   }
   $("conflict").hidden=!conflicts.size;
   $("packStart").disabled=!!conflicts.size;
-  $("count").textContent=items.length.toLocaleString()+" 項目";
+  $("count").textContent="圧縮リスト　"+items.length.toLocaleString()+" 項目";
   $("total").textContent=items.some(f=>f.directory)?"フォルダーを含む "+items.length+" 項目":
     "合計 "+size(items.reduce((sum,f)=>sum+f.size,0));
   $("list").replaceChildren(...items.map((f,i)=>{
@@ -251,21 +251,21 @@ function render(next=current.items.length?(extracting()?"browser":"selection"):"
   $("archiveMenu").hidePopover();
   $("entryMenu").hidePopover();
   screen=next;
-  $("other").hidden=$("closeArchive").hidden=screen!=="browser";
-
-  for(const id of ["selection","browser","empty","working","done"]) $(id).hidden=screen!==id;
+  const inside=screen==="browser", local=screen==="empty"||screen==="selection";
+  $("closeArchive").hidden=$("archiveAddress").hidden=!inside;
+  for(const id of ["selection","browser","working","done"]) $(id).hidden=screen!==id;
+  $("empty").hidden=!inside&&!local;
+  $("localFiles").hidden=$("localStatus").hidden=$("back").parentElement.hidden=!local;
   document.body.dataset.screen=screen;
-  $("home").disabled=$("pack").disabled=$("unpack").disabled=busy();
-  for(const [key,id] of [["home","empty"],["pack","selection"],["unpack","browser"]])
-    $(key).setAttribute("aria-pressed",String(screen===id));
-  $("pack").title=screen==="empty"?"選択した項目を圧縮":"圧縮リスト";
-  $("pack").lastChild.textContent=screen==="empty"?"圧縮":"圧縮リスト";
-  $("unpack").lastChild.textContent=screen==="empty"?"展開":"圧縮ファイルを開く";
-  if(screen==="empty")explorer.sync();
-  $("start").disabled=true;
+  $("home").disabled=$("pack").disabled=$("addMenuButton").disabled=busy();
+  $("previewToggle").disabled=!inside&&!local;
+  $("unpack").disabled=busy()||inside;
+  $("pack").title=screen==="selection"?"圧縮リストを圧縮":"選択した項目を圧縮";
+  if(local){explorer.sync();preview.visible(true);explorer.updatePreview();}
+  else if(!inside)preview.hide();
   $("applyOutput").disabled=false;
   pose();
-  if(screen==="selection") list();
+  if(screen==="selection"){list();$("pack").disabled=$("packStart").disabled;}
   else $("list").replaceChildren();
   if(screen==="browser") browser.show(current.items[0].path).catch(error);
 }
@@ -307,8 +307,8 @@ $("home").onclick=()=>{
 };
 $("pack").onclick=()=>screen==="empty"?explorer.compress():screen==="selection"?configure():changeMode(pack);
 $("unpack").onclick=()=>{
-  if(screen==="empty")explorer.extract();
-  else if(screen==="browser")choose("archive");
+  if(screen==="empty"||screen==="selection")explorer.extract();
+  else if(screen==="browser")configure();
   else changeMode(unpack);
 };
 for(const b of $("level").children) b.onclick=()=>{
@@ -335,6 +335,7 @@ async function add(paths,auto=false,quick=false){
     const unique=new Map(current.items.map(f=>[f.path.toLowerCase(),f]));
     fresh.forEach(f=>unique.set(f.path.toLowerCase(),f));
     current.items=[...unique.values()];
+    explorer.deselect();
   }
   if(quick){
     screen=extracting()?"browser":"selection";
@@ -354,11 +355,23 @@ async function choose(kind){
     if(kind==="destination"){
       current.destination=paths[0];
       settings();
-    } else await add(paths,kind==="file" && !current.items.length);
+    } else await add(paths,kind==="file"&&!current.items.length);
   } catch(e) {error(e);} finally {picking=false;}
 }
-$("files").onclick=$("add").onclick=()=>choose(screen!=="empty"&&extracting()?"archive":"file");
-$("folders").onclick=$("addFolder").onclick=()=>choose("folder");
+$("archiveBack").onclick=()=>{current=pack;render();$("localRows").focus();};
+$("files").onclick=()=>choose("file");
+$("folders").onclick=()=>choose("folder");
+$("addMenu").onclick=e=>{if(e.target.closest("button"))$("addMenu").hidePopover();};
+$("addMenuButton").onclick=()=>{
+  $("addMenu").style.left=$("addMenuButton").getBoundingClientRect().left+"px";
+  $("addSelected").disabled=screen==="browser"||!explorer.selection().length||screen==="done";
+};
+$("addSelected").onclick=()=>{
+  const selected=explorer.selection();
+  if(!selected.length)return;
+  current=pack;
+  add(selected.map(f=>f.path)).catch(error);
+};
 $("destination").onclick=()=>choose("destination");
 $("reset").onclick=()=>{current.destination="";settings();};
 
@@ -372,7 +385,7 @@ function progress(p){
 
 async function start(scope="normal"){
   if((screen!=="selection" && screen!=="browser") || picking || document.querySelector("dialog[open]")) return;
-  if(scope==="normal"&&(extracting()?$("start").disabled:$("packStart").disabled))return;
+  if(scope==="normal"&&(extracting()?$("unpack").disabled:$("packStart").disabled))return;
   const ext=extracting();
   const selected=ext&&scope==="normal"?browser.selected():null;
   if(ext)browser.stopIfLoading();
@@ -424,7 +437,7 @@ async function start(scope="normal"){
     $("announce").textContent="";
   }
 }
-$("start").onclick=$("packStart").onclick=()=>configure();
+$("packStart").onclick=()=>configure();
 $("cancel").onclick=()=>{
   $("cancel").disabled=true;
   $("state").textContent="キャンセルしています";
@@ -432,13 +445,14 @@ $("cancel").onclick=()=>{
 };
 document.addEventListener("keydown",e=>{
   if(busy() || e.isComposing || document.querySelector("dialog[open],:popover-open"))return;
-  if(screen==="empty"&&e.key==="F5"){e.preventDefault();$("refresh").click();return;}
+  if((screen==="empty"||screen==="selection")&&e.key==="F5"){e.preventDefault();$("refresh").click();return;}
   if(!e.ctrlKey)return;
-  if(screen==="empty"&&e.key.toLowerCase()==="f"){e.preventDefault();$("localSearch").focus();return;}
+  if((screen==="empty"||screen==="selection")&&e.key.toLowerCase()==="f"){e.preventDefault();$("localSearch").focus();return;}
   if(e.key.toLowerCase()==="o"){ e.preventDefault(); $("files").click(); }
+  if(e.key==="Enter"&&screen==="empty"){e.preventDefault();explorer.compress();return;}
   if(e.key==="Enter"&&(screen==="browser"||screen==="selection")){
     e.preventDefault();
-    $(extracting()?"start":"packStart").click();
+    $(extracting()?"unpack":"packStart").click();
   }
 });
 render();

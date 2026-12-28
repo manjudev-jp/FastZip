@@ -53,12 +53,11 @@ main:has(#viewer:not([hidden])) {grid-template-columns:minmax(0,var(--list,.66fr
 #stopJob:enabled {background:var(--danger);color:var(--on-accent)}
 #cancel,#again {margin-top:20px}
 #done,#working {overflow:auto;justify-content:safe center}
-#selection .toolbar #packStart,#browser .toolbar #start {height:32px;padding:0 15px;font-size:14px;margin-left:8px}
+#selection .toolbar #packStart {height:32px;padding:0 15px;font-size:14px;margin-left:8px}
 #selection .toolbar #packStart:enabled {color:var(--on-accent)}
 #find[aria-expanded=true] {color:var(--action);background:var(--selected)}
 #browser #searchBox {margin:10px 14px;padding-right:0}
 #browser #archiveSummary {background:var(--surface)}
-#browser .toolbar {gap:6px}
 #browser .columns {background:var(--subtle)}
 #root:disabled {color:var(--ink);cursor:default}
 #schemes h3 {padding:8px 10px;font-size:13px;color:var(--muted)}

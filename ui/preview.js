@@ -149,7 +149,7 @@ function createPreview(){
   $("previewToggle").onclick=()=>{
     enabled=!enabled;
     visible(true);
-    if(enabled)browser.updatePreview();
+    if(enabled)screen==="browser"?browser.updatePreview():explorer.updatePreview();
     else reset();
   };
   $("smaller").onclick=()=>resize(zoom-25);
@@ -162,7 +162,8 @@ function createPreview(){
   modal.onclose=()=>{
     if(modal.open)return;
     $("viewer").append(panel);
-    if(local||!enabled)show(null);
+    if(local&&enabled)explorer.updatePreview();
+    else if(!enabled)show(null);
     local=false;
   };
   modal.onkeydown=e=>{

@@ -174,7 +174,7 @@ function createArchiveView(){
     $("itemsLabel").textContent=chosen.size?chosen.size.toLocaleString()+" 項目を選択"+(hidden?"（表示外 "+hidden+"）":"")+"　"+size(bytes):
       visible.length.toLocaleString()+" 項目　"+size(visibleBytes);
     if(active()){
-      $("start").disabled=!canConfigure()||(!chosen.size&&!visible.length&&!loading);
+      $("unpack").disabled=!canConfigure()||(!chosen.size&&!visible.length&&!loading);
     }
     syncRows();
   }
@@ -323,7 +323,7 @@ function createArchiveView(){
   for(const key of ["name","size"])$(key==="name"?"sortName":"sortSize").onclick=()=>{
     direction=order===key?-direction:1;order=key;sort();
   };
-  $("takeSelected").onclick=()=>{menu.hidePopover();$("start").click();};
+  $("takeSelected").onclick=()=>{menu.hidePopover();$("unpack").click();};
   $("takeAll").onclick=()=>{menu.hidePopover();configure("all");};
   document.addEventListener("keydown",e=>{
     if(!active()||e.isComposing||document.querySelector("dialog[open],:popover-open")||e.target.matches("input:not([type=checkbox]),select"))return;

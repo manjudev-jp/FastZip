@@ -1,7 +1,6 @@
 #previewToggle {padding:0 8px;gap:6px;color:var(--muted);font-size:13px}
 #previewToggle[aria-pressed=true] {background:var(--selected);color:var(--action)}
 #browser {min-width:0}
-#browser .toolbar {flex-shrink:0}
 #root {font-size:16px;font-weight:600}
 #searchBox input {font-size:14px}
 .columns {padding:0 20px}
@@ -82,13 +81,10 @@
 }
 @container (max-width:540px) {
   #previewToggle span {display:none}
-  #browser .toolbar {gap:2px;padding:9px}
-  #browser .toolbar #start {padding:0 12px;margin-left:4px}
   #browser .member {gap:8px;padding:0 14px}
   #browser .columns {padding:0 14px}
 }
 @container (max-width:390px) {
-  #start i {display:none}
   #previewContent .toolbar {padding:10px}
   #previewDetails {padding:12px}
 }
