@@ -1,28 +1,42 @@
-# FastZip 0.8.1
+# FastZip 0.9.0
 
-Windows x64 で ZIP・7z・tar.gz を圧縮・展開できる日本語のデスクトップアプリです。圧縮ファイルの処理には Rust、画面には Tauri 2 と WebView2 を使います。外部の圧縮ソフトは不要です。
+Windows x64 用の日本語の圧縮・展開アプリです。ZIP・7z・tar.gz に対応し、外部の圧縮ソフトは不要です。ファイルの処理には Rust、画面には Tauri 2 と WebView2 を使っています。
 
-**[Windows x64 最新版をダウンロード](https://github.com/manjudev-jp/FastZip/releases/latest)**　·　[リリース一覧](https://github.com/manjudev-jp/FastZip/releases)　·　[ビルドとテスト](https://github.com/manjudev-jp/FastZip/actions/workflows/windows.yml)
+**[インストーラーをダウンロード](https://github.com/manjudev-jp/FastZip/releases/download/v0.9.0/FastZip-0.9.0-win-x64-setup.exe)**　·　[ポータブル版 ZIP](https://github.com/manjudev-jp/FastZip/releases/download/v0.9.0/FastZip-0.9.0-win-x64.zip)　·　[変更点と全配布ファイル](https://github.com/manjudev-jp/FastZip/releases/tag/v0.9.0)
 
-- **インストーラー版**　[FastZip-0.8.1-win-x64-setup.exe](https://github.com/manjudev-jp/FastZip/releases/download/v0.8.1/FastZip-0.8.1-win-x64-setup.exe) を実行すると、現在のユーザー用にインストールされます。WebView2 がない場合はインターネット接続が必要です。削除は Windows の「設定」→「アプリ」→「インストールされているアプリ」から行えます。
-- **ポータブル版**　ZIP をエクスプローラーで「すべて展開」し、`FastZip.exe` を起動してください。
+![FastZip の起動画面。左に場所、上に圧縮と展開、中央にファイル一覧](docs/screenshots/home.png)
 
-配布する EXE は未署名です。右クリックメニューと既定のアプリの候補は、どちらの版でも FastZip の「Windows 連携」で任意に設定できます。
+## 0.9.0 の主な変更点
 
-![圧縮ファイルの内容一覧と、選択した画像のプレビュー](docs/screenshots/preview.png)
+- 起動時にダウンロードフォルダーを表示するファイル一覧を追加
+- フォルダー移動、検索、並べ替え、複数選択、右クリック操作を追加
+- 圧縮・展開のツールバー、設定、プレビュー、進捗・完了画面を刷新
+- 白黒基調のライト・ダークテーマと、種類ごとに色分けしたアイコンを採用
 
-圧縮ファイルの中身を確認して、必要なファイルだけ展開できます。プレビューの幅は境界をドラッグして調整できます。
+## インストール
 
-| 起動時のファイル一覧 | プレビューを閉じて一覧を表示 |
+| 配布形式 | 起動方法 |
+| --- | --- |
+| インストーラー版 | `FastZip-0.9.0-win-x64-setup.exe` を実行します。現在のユーザー用にインストールされ、Windows の「設定」→「アプリ」→「インストールされているアプリ」から削除できます。 |
+| ポータブル版 | ZIP をエクスプローラーで「すべて展開」し、`FastZip.exe` を起動します。 |
+| [単体 EXE](https://github.com/manjudev-jp/FastZip/releases/download/v0.9.0/FastZip.exe) | ダウンロードした `FastZip.exe` をそのまま起動します。 |
+
+Microsoft Edge WebView2 ランタイムが必要です。インストーラーは未導入の場合にダウンロードします。EXE は未署名です。各ファイルの SHA-256 は [SHA256SUMS.txt](https://github.com/manjudev-jp/FastZip/releases/download/v0.9.0/SHA256SUMS.txt) で確認できます。
+
+## 画面例
+
+| 圧縮ファイルの中身 | 画像プレビュー |
 | :---: | :---: |
-| ![圧縮するファイルやフォルダーを選ぶ画面](docs/screenshots/home.png) | ![ファイル名とサイズの一覧](docs/screenshots/list.png) |
-| **選択した項目の展開設定** | **ダークテーマでテキストを確認** |
-| ![展開対象と保存先を指定する画面](docs/screenshots/extract.png) | ![ダークテーマのテキストプレビュー](docs/screenshots/text.png) |
+| ![ファイル名とサイズの一覧](docs/screenshots/list.png) | ![画像プレビュー](docs/screenshots/preview.png) |
+| **展開設定** | **ダークテーマのテキストプレビュー** |
+| ![展開する項目と展開先](docs/screenshots/extract.png) | ![テキストプレビュー](docs/screenshots/text.png) |
 
 ## 使い方
 
-1. `FastZip.exe` を起動します。Microsoft Edge WebView2 ランタイムが必要です。
-2. ダウンロードフォルダーが開きます。左側で場所を選び、フォルダーをダブルクリックして移動します。ファイルやフォルダーにチェックを入れます。
+### ファイルやフォルダーを圧縮する
+
+1. 左側で場所を選び、フォルダーをダブルクリックして移動します。
+2. 圧縮するファイルやフォルダーにチェックを入れます。
 3. 上部の「圧縮」を押し、形式、圧縮レベル、名前、保存先を確認して「圧縮する」を押します。
 
 別の場所からまとめて圧縮するには、左の「ファイルを選択」「フォルダーを選択」やドロップで圧縮リストに追加します。「ファイル」に戻って新たにチェックして圧縮すると、その選択だけが対象になります。何も選ばずに「圧縮」を押すと、作業中のリストを再開できます。
@@ -130,17 +144,19 @@ Windows x64、論理プロセッサー16個、標準設定で測定しました�
 
 ## GitHub Actions
 
+[ビルドとテストの実行履歴](https://github.com/manjudev-jp/FastZip/actions/workflows/windows.yml)　·　[リリース一覧](https://github.com/manjudev-jp/FastZip/releases)
+
 `main` へのプッシュ、`main` 宛てのプルリクエスト、手動実行で、Windows x64 の書式チェック、画面テスト、Clippy、Rust テスト、リリースビルド、インストール・起動・アンインストールの確認、配布 ZIP と SHA-256 の検証を行います。成功した実行の「Artifacts」から `FastZip-windows-x64` を14日間ダウンロードできます。
 
 ### 正式版を公開する手順
 
-1. `Cargo.toml` と `tauri.conf.json` のバージョンをそろえ、`cargo check` で `Cargo.lock` を更新します。README のバージョンや画面例も確認してください。
+1. `Cargo.toml` と `tauri.conf.json` のバージョンをそろえ、`cargo check` で `Cargo.lock` を更新します。README のバージョン、配布リンク、画面例を更新し、`docs/releases/vX.Y.Z.md` に変更点だけを箇条書きで記載します。
 2. 変更を `main` に反映し、上記のチェックが通ったコミットを確認します。
-3. そのコミットにバージョンタグを付けてプッシュします。次の例はバージョンが `0.8.1` の場合です。
+3. そのコミットにバージョンタグを付けてプッシュします。次の例では `0.9.0` を使用します。
 
 ```sh
-git tag v0.8.1
-git push origin v0.8.1
+git tag v0.9.0
+git push origin v0.9.0
 ```
 
 `vX.Y.Z` のタグをプッシュすると、同じテストとビルドを実行し、タグ・設定・実行ファイルのバージョンが一致した場合だけ公開します。セットアップ EXE、配布 ZIP、単体の `FastZip.exe`、`SHA256SUMS.txt` を下書きに添付してから正式公開します。既存のリリースは上書きしません。手動の「Run workflow」では公開しません。
