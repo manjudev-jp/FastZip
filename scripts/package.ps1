@@ -16,19 +16,19 @@ node tests/node_modules/@tauri-apps/cli/tauri.js bundle --bundles nsis --no-bina
 if ($LASTEXITCODE -ne 0 -or (Get-FileHash $exe.FullName).Hash -ne $originalHash) {
     throw 'Installer build failed or modified the portable executable'
 }
-node design/export.cjs
-
+# Keep the portable app self-contained. The design demo and gallery live in the repo.
+$readme=Get-Content README.md -Raw
+$docs="https://github.com/manjudev-jp/FastZip/blob/v$version"
+foreach ($match in [regex]::Matches($readme, '\((docs/screenshots/[^)]+)\)')) {
+    $image=$match.Groups[1].Value
+    if (!(Test-Path -LiteralPath $image -PathType Leaf)) { throw "Missing screenshot $image" }
+    $readme=$readme.Replace("($image)","($docs/${image}?raw=true)")
+}
+$readme=$readme.Replace('(DESIGN.md)',"($docs/DESIGN.md)")
+[IO.File]::WriteAllText((Join-Path $PWD 'target/portable-readme.md'),$readme)
 $files = [ordered]@{
     'FastZip.exe' = $exe.FullName
-    'README.md' = 'README.md'
-    'DESIGN.md' = 'DESIGN.md'
-    'FastZip-Design.html' = 'dist/FastZip-Design.html'
-}
-foreach ($png in Get-ChildItem docs/screenshots -File -Filter '*.png') {
-    $files["docs/screenshots/$($png.Name)"] = $png.FullName
-}
-foreach ($match in [regex]::Matches((Get-Content README.md -Raw), '\((docs/screenshots/[^)]+)\)')) {
-    if (!$files.Contains($match.Groups[1].Value)) { throw "Missing screenshot $match" }
+    'README.md' = 'target/portable-readme.md'
 }
 
 $out = New-Item -ItemType Directory -Force -Path target/package
@@ -42,7 +42,7 @@ try {
     try {
         foreach ($item in $files.GetEnumerator()) {
             $source = (Get-Item -LiteralPath $item.Value).FullName
-            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $source, $item.Key)
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $source, $item.Key, [IO.Compression.CompressionLevel]::SmallestSize)
         }
     } finally { $zip.Dispose() }
 } finally { $stream.Dispose() }
