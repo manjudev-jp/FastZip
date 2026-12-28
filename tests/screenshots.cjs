@@ -35,8 +35,17 @@ async function capture(){
           }
         });
         if(errors.length)throw errors[0];
-        const dir=width===760||name===mode?"target":"docs/screenshots";
+        const dir=width===760||["compress","working","done"].includes(name)?"target":"docs/screenshots";
         await page.screenshot({path:dir+"/"+name+".png"});
+        if(name==="home"||name==="compress"){
+          await page.evaluate(()=>applyTheme("dark"));
+          if(name==="compress")await page.locator("#autoOpen").click();
+          else {
+            await page.locator("#localRows").focus();
+            await page.keyboard.press("ArrowDown");
+          }
+          await page.screenshot({path:"target/"+name+"-dark-"+width+".png"});
+        }
       }
     }
   }finally{await chrome.close();}
