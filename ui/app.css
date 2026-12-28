@@ -6,7 +6,7 @@ body {
 header,.toolbar,#summary,.section-title {display:flex;align-items:center;justify-content:space-between}
 header {height:64px;padding:0 18px;flex:none;gap:24px;background:var(--canvas);border-bottom:1px solid var(--line)}
 .brand {gap:9px;font:650 20px/1 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.5px;border-right:1px solid var(--stroke);padding-right:24px}
-.brand img {width:32px;height:32px}
+.brand img {width:32px;height:32px;filter:grayscale(1)}
 .tools {margin-left:auto;gap:4px;color:var(--muted)}
 .tools svg {width:18px;height:18px}
 #toolsMenu,#schemes {position:fixed;inset:56px var(--gutter) auto auto;margin:0;padding:4px;width:232px}
