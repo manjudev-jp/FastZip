@@ -8,32 +8,58 @@ int d(int x) {
 struct Palette {
     COLORREF paper, ink, sub, line, field, stripe, hover, selected, blue;
 };
-constexpr auto light = Palette{RGB(255, 255, 255), RGB(31, 31, 31),    RGB(105, 105, 108),
+constexpr auto light = Palette{RGB(255, 255, 255), RGB(24, 24, 26),    RGB(76, 84, 96),
                                RGB(235, 235, 235), RGB(243, 243, 244), RGB(248, 248, 248),
-                               RGB(238, 238, 240), RGB(210, 231, 255), RGB(0, 112, 214)};
+                               RGB(238, 238, 240), RGB(210, 231, 255), RGB(0, 94, 181)};
 constexpr auto night =
-    Palette{RGB(28, 28, 30), RGB(228, 228, 230), RGB(176, 176, 182), RGB(43, 43, 46),   RGB(44, 44, 47),
+    Palette{RGB(28, 28, 30), RGB(240, 240, 242), RGB(194, 194, 201), RGB(43, 43, 46),   RGB(44, 44, 47),
             RGB(35, 35, 38), RGB(52, 52, 57),    RGB(29, 71, 118),   RGB(110, 184, 255)};
 Palette colors = light;
-HFONT normal, small, bold, title, mono;
+HFONT uiFont, previewFont;
+using LabelFont = std::unique_ptr<gp::Font>;
+LabelFont normal, small, bold, title;
 HBRUSH paper, field;
-HFONT font(int px, bool strong = false, Wide face = L"Yu Gothic UI") {
-    return CreateFontW(-d(px), 0, 0, 0, strong ? FW_SEMIBOLD : FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
+LabelFont labelFont(int px, bool strong = false) {
+    return std::make_unique<gp::Font>(L"Yu Gothic UI", px * dpi / 96.f,
+                                      strong ? gp::FontStyleBold : gp::FontStyleRegular, gp::UnitPixel);
+}
+HFONT font(int px, Wide face = L"Meiryo UI") {
+    return CreateFontW(-d(px), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
                        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, face);
 }
 void fill(HDC dc, RECT r, COLORREF c) {
     SetDCBrushColor(dc, c);
     FillRect(dc, &r, (HBRUSH)GetStockObject(DC_BRUSH));
 }
-void label(HDC dc, RECT r, const Str &t, COLORREF c, HFONT f = nullptr, int align = DT_LEFT) {
-    auto old = SelectObject(dc, f ? f : normal);
-    SetTextColor(dc, c);
-    SetBkMode(dc, TRANSPARENT);
-    DrawTextW(dc, t.c_str(), -1, &r, align | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
-    SelectObject(dc, old);
-}
 gp::Color color(COLORREF c) {
     return gp::Color(GetRValue(c), GetGValue(c), GetBValue(c));
+}
+void label(HDC dc, RECT r, const Str &t, COLORREF c, const LabelFont &f = normal, int align = DT_LEFT) {
+    if (t.empty() || r.right <= r.left || r.bottom <= r.top)
+        return;
+    gp::Graphics g(dc);
+    // Grid fitting can select bitmap glyphs for small Japanese text.
+    g.SetTextRenderingHint(gp::TextRenderingHintAntiAlias);
+    // Strengthen thin strokes without changing glyph widths or the heading weight.
+    if (f == normal || f == small)
+        g.SetTextContrast(0);
+    gp::StringFormat format(gp::StringFormat::GenericTypographic());
+    format.SetFormatFlags(align == DT_WORDBREAK ? 0 : gp::StringFormatFlagsNoWrap);
+    format.SetTrimming(gp::StringTrimmingEllipsisCharacter);
+    format.SetLineAlignment(align == DT_WORDBREAK ? gp::StringAlignmentNear : gp::StringAlignmentCenter);
+    format.SetAlignment(align == DT_RIGHT ? gp::StringAlignmentFar :
+                        align == DT_CENTER ? gp::StringAlignmentCenter : gp::StringAlignmentNear);
+    gp::SolidBrush brush(color(c));
+    gp::RectF box(float(r.left), float(r.top), float(r.right - r.left), float(r.bottom - r.top));
+    g.DrawString(t.c_str(), int(t.size()), f.get(), box, &format, &brush);
+}
+int labelWidth(HDC dc, const Str &t, const LabelFont &f) {
+    gp::Graphics g(dc);
+    g.SetTextRenderingHint(gp::TextRenderingHintAntiAlias);
+    gp::RectF bounds;
+    g.MeasureString(t.c_str(), int(t.size()), f.get(), gp::PointF(0.f, 0.f),
+                    gp::StringFormat::GenericTypographic(), &bounds);
+    return int(bounds.Width + 1);
 }
 void roundPath(gp::GraphicsPath &p, float x, float y, float w, float h, float radius) {
     float z = radius * 2;
@@ -64,7 +90,7 @@ void focusRing(HDC dc, RECT r) {
     gp::GraphicsPath path;
     roundPath(path, r.left + 1.f, r.top + 1.f, float(r.right - r.left - 2), float(r.bottom - r.top - 2),
               float(d(5)));
-    gp::Pen p(gp::Color(179, 0, 96, 226), float(d(2)));
+    gp::Pen p(color(colors.blue), float(d(2)));
     g.DrawPath(&p, &path);
 }
 void fileIcon(HDC dc, int x, int y, int px, const Str &name, bool folder) {

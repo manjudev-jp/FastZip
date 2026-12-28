@@ -2,13 +2,14 @@
 name: FastZip
 colors:
   surface: "#ffffff"
-  text: "#1f1f1f"
-  muted: "#69696c"
+  text: "#18181a"
+  muted: "#4c5460"
   border: "#ebebeb"
   subtle: "#f8f8f8"
   selection: "#d2e7ff"
   dark-surface: "#1c1c1e"
-  dark-text: "#e4e4e6"
+  dark-text: "#f0f0f2"
+  dark-muted: "#c2c2c9"
   dark-selection: "#1d4776"
 ---
 
@@ -26,7 +27,10 @@ colors:
 ## 表示と動き
 
 - [余白](https://www.affectui.com/design-system/spacing) は 2 px 単位、主な操作の高さは 32 px。[角丸](https://www.affectui.com/design-system/radius) は小さな部品に 5 px、操作に 7 px。ツールバーの線画は丸い端の 1.5 px。
-- 日本語は Yu Gothic UI。場所名は 15 px、一覧は 14 px、補足情報は 13 px。日本語の可読性に合わせて補助テキストのコントラストを高める。
+- 一覧やツールバーは Yu Gothic UI を GDI+ のグレースケールアンチエイリアスで描画する。場所名は 17 px（幅 180 px 未満では 15 px）、一覧は 15 px、補足情報は 14 px。一覧の行高は 33 px。
+- 本文と補足情報は GDI+ の `SetTextContrast(0)` で細い線の濃度を上げる。見出しと主要ボタンは太字を使う。
+- 検索入力、設定ダイアログの標準コントロール、TXT・Markdown のプレビュー本文は Meiryo UI、その他のテキストプレビューは Consolas を使い、Windows の ClearType で描画する。
+- 圧縮と展開は同じ青系の背景で示す。圧縮ファイル内では「すべて展開」「選択を展開」を切り替え、表示外の選択件数をステータスバーに出す。確認画面の実行ボタンにも展開範囲を示す。
 - [フォーカス](https://www.affectui.com/design-system/focus) はキーボード操作時に青い 2 px の輪郭を描く。検索欄は入力中だけ境界線を強める。
 - [モーション](https://www.affectui.com/design-system/motion) のホバーは 120 ms、cubic-bezier(0.22, 1, 0.36, 1)。Windows のアニメーション設定に従う。処理の開始や結果の表示をアニメーションの完了まで待たせない。
 - ファイル選択、コンテキストメニュー、ウィンドウ枠などは Windows の標準動作に従う。テーマは Windows 連動、ライト、ダークを選べる。

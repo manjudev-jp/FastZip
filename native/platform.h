@@ -82,6 +82,13 @@ Paths pick(HWND owner, bool folder, bool multi, bool archive = false) {
     }
     return result;
 }
+void extractionScope(HWND h, const Task &task) {
+    bool all = task.members.empty() || IsDlgButtonChecked(h, 211) != 0;
+    Str scope = all ? Str(L"すべて展開") :
+                L"選択した " + to_wstring(task.members.size()) + L" 項目を展開";
+    SetDlgItemText(h, 201, (scope + L"   /   " + base(task.files[0])).c_str());
+    SetDlgItemText(h, IDOK, all ? L"すべて展開" : L"選択を展開");
+}
 INT_PTR CALLBACK options(HWND h, UINT msg, WPARAM w, LPARAM l) {
     auto *t = (Task *)GetWindowLongPtr(h, DWLP_USER);
     if (msg == WM_INITDIALOG) {
@@ -89,6 +96,8 @@ INT_PTR CALLBACK options(HWND h, UINT msg, WPARAM w, LPARAM l) {
         SetWindowLongPtr(h, DWLP_USER, l);
         bool pack = t->format != 0;
         tint(h);
+        for (HWND child = GetWindow(h, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT))
+            SendMessage(child, WM_SETFONT, (WPARAM)uiFont, FALSE);
         for (int id : {211, 212, 213, 214})
             SetWindowTheme(GetDlgItem(h, id), L"", L"");
         for (int id : {203, 205, 208, 210})
@@ -110,15 +119,16 @@ INT_PTR CALLBACK options(HWND h, UINT msg, WPARAM w, LPARAM l) {
                          SWP_NOMOVE | SWP_NOZORDER);
         }
         SetWindowText(h, pack ? L"圧縮" : L"展開");
-        Str info = t->files.size() > 1 ? to_wstring(t->files.size()) + L" 項目" : base(t->files[0]);
-        if (!t->members.empty())
-            info += L"   /   選択した " + to_wstring(t->members.size()) + L" 項目";
-        SetDlgItemText(h, 201, info.c_str());
+        if (pack) {
+            Str info = t->files.size() > 1 ? to_wstring(t->files.size()) + L" 項目" : base(t->files[0]);
+            SetDlgItemText(h, 201, info.c_str());
+            SetDlgItemText(h, IDOK, L"圧縮する");
+        } else
+            extractionScope(h, *t);
         SetDlgItemText(h, 202, pack ? L"ファイル名（拡張子を除く）" : L"フォルダー名");
         SetDlgItemText(h, 203, t->name.c_str());
         SetDlgItemText(h, 204, pack ? L"保存先" : L"展開先");
         SetDlgItemText(h, 205, t->dir.c_str());
-        SetDlgItemText(h, IDOK, pack ? L"圧縮する" : L"展開する");
         for (int i = 207; i <= 210; i++)
             ShowWindow(GetDlgItem(h, i), pack ? SW_SHOW : SW_HIDE);
         ShowWindow(GetDlgItem(h, 211), pack || t->members.empty() ? SW_HIDE : SW_SHOW);
@@ -135,6 +145,10 @@ INT_PTR CALLBACK options(HWND h, UINT msg, WPARAM w, LPARAM l) {
     }
     if (msg == WM_COMMAND && t) {
         int id = LOWORD(w);
+        if (id == 211 && HIWORD(w) == BN_CLICKED) {
+            extractionScope(h, *t);
+            return TRUE;
+        }
         if (id == 206) {
             auto files = pick(h, true, false);
             if (!files.empty())

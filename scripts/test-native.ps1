@@ -4,6 +4,7 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class Desktop {
+[DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern int SendMessageW(IntPtr h,int m,IntPtr w,System.Text.StringBuilder s);
 [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h,int id);
 [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr h,int m,IntPtr w,IntPtr l);
 [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern int SendMessageW(IntPtr h,int m,IntPtr w,string s);
@@ -20,6 +21,11 @@ function Invoke-Click($ctrl,$x,$y){
  Start-Sleep -Milliseconds 350
 }
 function Invoke-Action($id){$null=[Desktop]::PostMessageW($hw,273,$id,0);Start-Sleep -Milliseconds 320}
+function Assert-ControlText($window,$id,$expected){
+ $label=[Text.StringBuilder]::new(128)
+ $null=[Desktop]::SendMessageW([Desktop]::GetDlgItem($window,$id),13,[IntPtr]128,$label)
+ if($label.ToString() -ne $expected){throw "Control $id expected '$expected', got '$label'"}
+}
 $folder=Join-Path $PWD ("target\ui-" + [guid]::NewGuid() + "\ダウンロード")
 $null=New-Item -Path $folder -ItemType Directory -Force
 foreach($s in "プロジェクト資料","写真","原稿"){$null=New-Item -Path (Join-Path $folder $s) -ItemType Directory -Force}
@@ -65,14 +71,23 @@ $null=[Desktop]::SendMessageW($find,12,[IntPtr]0,"資料.ZiP")
 Wait-Count 1
 Invoke-Click $lv 70 14
 Wait-Count 9
+Assert-ControlText $hw 16 'すべて展開'
 $null=[Desktop]::SendMessageW($find,12,[IntPtr]0,".TxT")
 Wait-Count 2
 $null=[Desktop]::SendMessageW($find,12,[IntPtr]0,"会議")
 Wait-Count 1
 Invoke-Click $lv 74 14
+$null=[Desktop]::SendMessageW($find,12,[IntPtr]0,"no-matches")
+Wait-Count 0
+Assert-ControlText $hw 16 '選択を展開'
 Invoke-Action 16
 $dlg=[Desktop]::GetLastActivePopup($hw)
 if(!$dlg -or $dlg -eq $hw -or ![Desktop]::GetDlgItem($dlg,203)){throw 'Extraction dialog missing'}
+Assert-ControlText $dlg 1 '選択を展開'
+foreach($expected in 'すべて展開','選択を展開'){
+ $null=[Desktop]::SendMessageW([Desktop]::GetDlgItem($dlg,211),245,[IntPtr]0,[IntPtr]0)
+ Assert-ControlText $dlg 1 $expected
+}
 $null=[Desktop]::PostMessageW($dlg,273,2,0)
 Start-Sleep -Milliseconds 300
 Invoke-Action 10

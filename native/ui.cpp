@@ -95,19 +95,29 @@ void themeChanged() {
     ListView_SetTextColor(list, colors.ink);
     RedrawWindow(win, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
+void updatePreviewFont() {
+    auto previous = previewFont;
+    bool prose = ends(previewKey, L".txt") || ends(previewKey, L".md");
+    previewFont = prose ? font(15 * zoom / 100) : font(14 * zoom / 100, L"Consolas");
+    SendMessage(editor, WM_SETFONT, (WPARAM)previewFont, TRUE);
+    if (previous)
+        DeleteObject(previous);
+}
 void fonts() {
-    for (auto h : {normal, small, bold, title, mono})
-        if (h)
-            DeleteObject(h);
-    normal = font(14);
-    small = font(13);
-    bold = font(14, true);
-    title = font(15, true);
-    mono = font(14 * zoom / 100, false, L"Consolas");
+    auto previousFont = uiFont;
+    uiFont = font(15);
+    normal = labelFont(15);
+    small = labelFont(14);
+    bold = labelFont(15, true);
+    title = labelFont(17, true);
+    updatePreviewFont();
     for (HWND h = GetWindow(win, GW_CHILD); h; h = GetWindow(h, GW_HWNDNEXT))
-        SendMessage(h, WM_SETFONT, (WPARAM)(h == editor ? mono : normal), TRUE);
+        if (h != editor)
+            SendMessage(h, WM_SETFONT, (WPARAM)uiFont, TRUE);
+    if (previousFont)
+        DeleteObject(previousFont);
     for (int i = 0; i < 2; i++) {
-        int px = d(i ? 60 : 30);
+        int px = d(i ? 60 : 33);
         auto previous = icons[i];
         icons[i] = ImageList_Create(px, px, ILC_COLOR32, 1, 1);
         ListView_SetImageList(list, icons[i], i ? LVSIL_NORMAL : LVSIL_SMALL);
@@ -137,7 +147,7 @@ void layout() {
     };
     end(More, 32);
     end(Preview, 32, 10);
-    int sw = compact ? d(130) : min(d(230), width / 5);
+    int sw = compact ? d(114) : min(d(230), width / 5);
     right -= sw;
     searchBox = {right, y, right + sw, y + b};
     place(Search, right + d(30), y + d(6), sw - d(56), d(22));
@@ -145,8 +155,8 @@ void layout() {
     right -= d(12);
     end(List, 32, 0);
     end(Grid, 32, 12);
-    end(Extract, 72);
-    end(Pack, 72);
+    end(Extract, browser.here.archive ? 116 : 76, 6);
+    end(Pack, 76);
     end(Add, 32, 8);
     place(Places, x + d(4), d(7), right - x - d(4), bar - d(14));
     bottom = height - d(32);
@@ -184,6 +194,10 @@ void layout() {
     for (int id : {Pack, Extract, Add})
         EnableWindow(control(id), !busy());
     SetWindowText(control(Places), browser.here.full().c_str());
+    Wide extract = !browser.here.archive ? L"展開" :
+                   browser.selected.empty() ? L"すべて展開" : L"選択を展開";
+    if (textOf(control(Extract)) != extract)
+        SetWindowText(control(Extract), extract);
     RedrawWindow(win, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
 void button(DRAWITEMSTRUCT &it) {
@@ -195,7 +209,11 @@ void button(DRAWITEMSTRUCT &it) {
     bool checked = (id == List && !grid) || (id == Grid && grid) || (id == Preview && (pane || large));
     bool muted = (it.itemState & ODS_DISABLED) != 0;
     bool head = id >= Name && id <= Size;
-    COLORREF ink = muted ? c.line : head ? c.sub : c.ink;
+    bool command = id == Pack || id == Extract;
+    COLORREF commandFill = dark ? RGB(31, 51, 73) : RGB(233, 243, 255);
+    COLORREF ink = muted ? (dark ? RGB(112, 115, 122) : RGB(170, 175, 182))
+                         : command || checked || (head && browser.column == id - Name) ? c.blue
+                         : head ? c.sub : c.ink;
     fill(dc, r, id == Clear ? c.field : c.paper);
     if (id == Separator) {
         fill(dc, {w / 2, 0, w / 2 + 1, h}, c.line);
@@ -211,17 +229,21 @@ void button(DRAWITEMSTRUCT &it) {
             rounded(dc, r, c.paper, 5, c.line);
         else
             ink = c.sub;
-    } else if (checked)
+    } else if (command && !muted)
+        rounded(dc, r, commandFill);
+    else if (checked)
         rounded(dc, r, c.field);
     if (id != Separator && !muted && ((it.itemState & ODS_SELECTED) || fades[id])) {
         int v = (it.itemState & ODS_SELECTED) ? 100 : fades[id];
         auto mix = [&](int a, int b) { return (a * (100 - v) + b * v) / 100; };
-        rounded(dc, r,
-                RGB(mix(GetRValue(c.paper), GetRValue(c.hover)), mix(GetGValue(c.paper), GetGValue(c.hover)),
-                    mix(GetBValue(c.paper), GetBValue(c.hover))));
+        auto from = command ? commandFill : c.paper;
+        auto to = command ? c.selected : c.hover;
+        rounded(dc, r, RGB(mix(GetRValue(from), GetRValue(to)), mix(GetGValue(from), GetGValue(to)),
+                           mix(GetBValue(from), GetBValue(to))));
     }
     if (id == Places) {
-        label(dc, {d(7), 0, w - d(24), h / 2 + d(2)}, browser.here.title(), ink, title);
+        label(dc, {d(7), 0, w - d(24), h / 2 + d(2)}, browser.here.title(), ink,
+              w < d(180) ? bold : title);
         label(dc, {d(7), h / 2, w - d(10), h - d(2)},
               browser.here.archive ? L"圧縮ファイル"
                                    : L"この PC  /  " + to_wstring(browser.rows.size()) + L" 項目",
@@ -234,17 +256,17 @@ void button(DRAWITEMSTRUCT &it) {
         if (id != Size)
             fill(dc, {w - 1, d(10), w, h - d(10)}, c.line);
         if (browser.column == id - Name) {
-            int x = id == Size ? d(13) : id == Date ? d(68) : d(43), y = h / 2;
+            int x = id == Size ? d(13) : id == Date ? d(75) : d(47), y = h / 2;
             gp::Graphics g(dc);
             g.SetSmoothingMode(gp::SmoothingModeAntiAlias);
-            gp::Pen p(color(c.sub), 1.4f);
+            gp::Pen p(color(ink), 1.4f * dpi / 96);
             int sign = browser.desc ? -1 : 1;
             g.DrawLine(&p, x - d(4), y + sign * d(2), x, y - sign * d(2));
             g.DrawLine(&p, x, y - sign * d(2), x + d(4), y + sign * d(2));
         }
     } else if (id == Pack || id == Extract) {
-        glyph(dc, id, d(8), (h - d(18)) / 2, ink);
-        label(dc, {d(32), 0, w, h}, textOf(it.hwndItem), ink, bold);
+        glyph(dc, id, d(10), (h - d(18)) / 2, ink);
+        label(dc, {d(34), 0, w, h}, textOf(it.hwndItem), ink, bold);
     } else if (id == Reset || id == Cancel)
         label(dc, r, id == Reset ? to_wstring(zoom) + L"%" : L"キャンセル", ink, small, DT_CENTER);
     else if (id != Separator)
@@ -301,20 +323,22 @@ void paint(HDC dc) {
     GetClientRect(win, &r);
     auto &c = colors;
     fill(dc, r, c.paper);
-    rounded(dc, searchBox, c.field, 7,
-            GetFocus() == search ? (dark ? RGB(77, 77, 81) : RGB(222, 222, 222)) : c.line);
+    rounded(dc, searchBox, c.field, 7, c.line);
+    if (GetFocus() == search)
+        focusRing(dc, searchBox);
     glyph(dc, Find, searchBox.left + d(8), searchBox.top + d(8), c.sub, 16);
     fill(dc, {0, d(60) - 1, width, d(60)}, c.line);
     fill(dc, {0, top - 1, split, top}, c.line);
     fill(dc, {0, bottom, width, bottom + 1}, c.line);
     if (pane || large) {
         int i = current();
-        bool multiple = !large && browser.selected.size() > 1;
-        bool one = browser.valid(i) && !multiple;
+        bool summary = !large && !browser.selected.empty() &&
+                       (browser.selected.size() > 1 || !browser.valid(i));
+        bool one = browser.valid(i) && !summary;
         Str name = one        ? browser.at(i).name
-                   : multiple ? to_wstring(browser.selected.size()) + L" 項目を選択"
+                   : summary ? to_wstring(browser.selected.size()) + L" 項目を選択"
                               : browser.here.title();
-        bool dir = !one ? multiple || !browser.here.archive : browser.at(i).folder;
+        bool dir = one ? browser.at(i).folder : !browser.here.archive;
         int left = split + d(22), right = width - d(22), center = (split + width) / 2;
         bool content = hasText || !pictureData.pixels.empty();
         label(dc, {left, d(68), width - d(76), d(103)}, content ? name : L"プレビュー", c.ink, bold);
@@ -324,11 +348,11 @@ void paint(HDC dc) {
             if (!pictureData.pixels.empty())
                 pictureData.paint(dc, {left, d(140), right, bottom - d(54)}, zoom);
         } else {
-            fileIcon(dc, center - d(39), d(121), d(78), name, dir);
+            fileIcon(dc, center - d(39), d(121), d(78), summary ? browser.here.path : name, dir);
             label(dc, {left, d(209), right, d(236)}, name, c.ink, title, DT_CENTER);
             label(dc, {left, d(236), right, d(261)},
                   one        ? browser.at(i).type()
-                  : multiple ? browser.here.title()
+                  : summary ? browser.here.title()
                              : to_wstring(browser.rows.size()) + L" 項目",
                   c.sub, normal, DT_CENTER);
             int y = d(283);
@@ -342,7 +366,7 @@ void paint(HDC dc) {
                 detail(L"サイズ", sizeText(browser.at(i).size));
             if (one && browser.at(i).modified)
                 detail(L"更新日時", dateText(browser.at(i).modified));
-            if (multiple) {
+            if (summary) {
                 size_t shown = 0;
                 for (auto &key : browser.selected) {
                     if (shown == 4 || y + d(62) > bottom)
@@ -358,11 +382,7 @@ void paint(HDC dc) {
                 detail(L"ファイル", to_wstring(browser.rows.size() - folders));
             }
             RECT msg = {left, y + d(12), right, bottom - d(12)};
-            auto old = SelectObject(dc, small);
-            SetTextColor(dc, c.sub);
-            SetBkMode(dc, TRANSPARENT);
-            DrawText(dc, description.c_str(), -1, &msg, DT_WORDBREAK | DT_NOPREFIX);
-            SelectObject(dc, old);
+            label(dc, msg, description, c.sub, small, DT_WORDBREAK);
         }
     }
     Str status = notice;
@@ -374,11 +394,15 @@ void paint(HDC dc) {
         status = browser.here.inside.empty() ? browser.here.title()
                                              : base(browser.here.path) + L"   /   " + browser.here.inside;
     Str count = to_wstring(browser.visible.size()) + (query.empty() ? L" 項目" : L" 件が一致");
-    if (!browser.selected.empty())
+    if (!browser.selected.empty()) {
         count += L"    " + to_wstring(browser.selected.size()) + L" 件選択";
+        size_t shown = ListView_GetSelectedCount(list);
+        if (browser.here.archive && shown < browser.selected.size())
+            count += L"（表示外 " + to_wstring(browser.selected.size() - shown) + L" 件）";
+    }
     if (!browser.basket.empty())
         count += L"    圧縮リスト " + to_wstring(browser.basket.size());
-    int limit = busy() ? width - d(110) : width - d(290);
+    int limit = busy() ? width - d(110) : max(d(160), width - d(32) - labelWidth(dc, count, small));
     fileIcon(dc, d(14), bottom + d(8), d(16), browser.here.path, !browser.here.archive);
     label(dc, {d(38), bottom, limit, height}, status, c.sub, small);
     if (!busy())
@@ -391,13 +415,7 @@ void clearPreview() {
     hasText = false;
     previewKey.clear();
     SetWindowText(editor, L"");
-    if (zoom != 100) {
-        zoom = 100;
-        auto old = mono;
-        mono = font(14, false, L"Consolas");
-        SendMessage(editor, WM_SETFONT, (WPARAM)mono, TRUE);
-        DeleteObject(old);
-    }
+    zoom = 100;
 }
 void preview() {
     int i = current();
@@ -606,6 +624,7 @@ void poll() {
                 Str s = decodeText(r.bytes);
                 if (!s.empty()) {
                     hasText = true;
+                    updatePreviewFont();
                     SetWindowText(editor, s.c_str());
                 } else
                     description = r.bytes.empty() ? L"空のファイルです。" : L"この形式は情報のみ表示します。";
@@ -838,10 +857,8 @@ void action(int id) {
     case Reset:
     case Plus: {
         zoom = id == Reset ? 100 : std::clamp(zoom + (id == Plus ? 25 : -25), 50, 400);
-        auto old = mono;
-        mono = font(14 * zoom / 100, false, L"Consolas");
-        SendMessage(editor, WM_SETFONT, (WPARAM)mono, TRUE);
-        DeleteObject(old);
+        if (hasText)
+            updatePreviewFont();
         InvalidateRect(control(Reset), nullptr, TRUE);
         repaint();
         break;
@@ -976,7 +993,7 @@ LRESULT CALLBACK track(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR
         HDC dc = msg == WM_PAINT ? GetDC(h) : (HDC)w;
         RECT r;
         GetClientRect(h, &r);
-        label(dc, r, L"検索", colors.sub, small);
+        label(dc, r, width < d(950) ? L"検索" : L"検索  (Ctrl+F)", colors.sub, normal);
         if (msg == WM_PAINT)
             ReleaseDC(h, dc);
         return result;
@@ -1232,6 +1249,10 @@ LRESULT CALLBACK windowProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         return 0;
     case WM_ERASEBKGND:
         return 1;
+    case WM_LBUTTONDOWN:
+        if (PtInRect(&searchBox, {GET_X_LPARAM(l), GET_Y_LPARAM(l)}))
+            SetFocus(search);
+        break;
     case WM_PAINT: {
         PAINTSTRUCT ps;
         auto dc = BeginPaint(h, &ps);
@@ -1411,8 +1432,10 @@ extern "C" void desktop() {
     }
     for (auto icon : icons)
         ImageList_Destroy(icon);
-    for (auto f : {normal, small, bold, title, mono})
+    for (auto f : {uiFont, previewFont})
         DeleteObject(f);
+    for (auto f : {&normal, &small, &bold, &title})
+        f->reset();
     DeleteObject(field);
     DeleteObject(paper);
     gp::GdiplusShutdown(token);
