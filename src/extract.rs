@@ -2,6 +2,7 @@ use super::*;
 use crossbeam_channel::{Receiver, bounded};
 use flate2::bufread::MultiGzDecoder;
 use sevenz_rust2::{Archive, ArchiveReader, BlockDecoder, EntryDecision, Password};
+use std::borrow::Cow;
 use std::sync::Arc;
 use std::{
     collections::HashSet,
@@ -48,15 +49,15 @@ pub struct Entry {
     pub directory: bool,
 }
 
-fn zip_name(raw: &[u8], fallback: impl FnOnce() -> Result<String>) -> Result<String> {
+fn zip_name(raw: &[u8], fallback: impl FnOnce() -> Result<String>) -> Result<Cow<'_, str>> {
     if let Ok(s) = std::str::from_utf8(raw) {
-        return Ok(s.to_owned());
+        return Ok(Cow::Borrowed(s));
     }
     if let Some(s) = encoding_rs::SHIFT_JIS.decode_without_bom_handling_and_without_replacement(raw)
     {
-        return Ok(s.into_owned());
+        return Ok(s);
     }
-    fallback()
+    fallback().map(Cow::Owned)
 }
 
 // TAR skips unselected members by reading through them. Check cancellation
@@ -150,7 +151,7 @@ pub fn preview(input: &Path, member: Option<&str>, cancel: &AtomicBool) -> Resul
     let read = |r: &mut dyn Read, size: u64| -> Result<Vec<u8>> {
         ensure!(size <= MAX_BYTES, "サイズの上限を超えています");
         ensure!(!image || size <= limit, "画像は12 MiBまで表示できます");
-        let mut data = Vec::with_capacity(size.min(limit) as usize);
+        let mut data = Vec::with_capacity(size.min(limit) as usize + 1);
         Cancellable(r, cancel)
             .take(limit + 1)
             .read_to_end(&mut data)?;
@@ -175,7 +176,10 @@ pub fn preview(input: &Path, member: Option<&str>, cancel: &AtomicBool) -> Resul
         Format::Zip => {
             let mut zip = zip::ZipArchive::new(source)?;
             ensure!(zip.len() <= MAX_ITEMS, "項目数が上限を超えています");
-            for i in 0..zip.len() {
+            // UTF-8 members normally match the central directory key exactly.
+            // Fall back to normalized matching for legacy encodings and separators.
+            let exact = zip.index_for_name_raw(name.as_bytes());
+            for i in exact.into_iter().chain(0..zip.len()) {
                 ensure!(!cancel.load(Ordering::Relaxed), "中止しました");
                 let f = zip.by_index_data(i)?;
                 let path = zip_name(f.name_raw(), || Ok(f.name()?.into_owned()))?;
@@ -554,7 +558,18 @@ impl Target<'_, '_> {
             self.declared = self.declared.saturating_add(f.size());
             if let Some(set) = &self.selected {
                 let name = zip_name(f.name_raw(), || Ok(f.name()?.into_owned()))?;
-                if !set.contains(normalized(&name)?.as_str()) {
+                let canonical = if !name.contains('\\')
+                    && !name.starts_with('/')
+                    && name.split('/').all(|part| !part.is_empty() && part != ".")
+                {
+                    for part in name.split('/') {
+                        check_name(part)?;
+                    }
+                    name
+                } else {
+                    Cow::Owned(normalized(&name)?)
+                };
+                if !set.contains(canonical.as_ref()) {
                     continue;
                 }
                 matches.push(i);
@@ -629,6 +644,7 @@ impl Target<'_, '_> {
                     }
                 }
             } else {
+                let name = name.into_owned();
                 let mut f = archive.by_index(i)?;
                 self.entry(&name, f.is_dir(), f.size(), time, &mut f)?;
             }

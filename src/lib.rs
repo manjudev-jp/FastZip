@@ -148,23 +148,21 @@ impl<R: Read> Read for Meter<'_, '_, R> {
 }
 
 fn check_name(name: &str) -> Result<()> {
-    let stem = name
-        .split('.')
-        .next()
-        .unwrap_or("")
-        .trim_end()
-        .to_ascii_uppercase();
-    let device = matches!(
-        stem.as_str(),
-        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
-    ) || ["COM", "LPT"].iter().any(|prefix| {
-        stem.strip_prefix(prefix).is_some_and(|n| {
-            n.chars().count() == 1
-                && n.contains([
-                    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '¹', '²', '³',
-                ])
-        })
-    });
+    let stem = name.split('.').next().unwrap_or("").trim_end();
+    // Reserved DOS names fit in seven bytes, including COM/LPT with superscript digits.
+    let device = if stem.len() <= 7 {
+        let mut buf = [0u8; 7];
+        let key = &mut buf[..stem.len()];
+        key.copy_from_slice(stem.as_bytes());
+        key.make_ascii_uppercase();
+        matches!(
+            &*key,
+            b"CON" | b"PRN" | b"AUX" | b"NUL" | b"CONIN$" | b"CONOUT$"
+        ) || ((key.starts_with(b"COM") || key.starts_with(b"LPT"))
+            && matches!(&key[3..], [b'0'..=b'9'] | [0xc2, 0xb9 | 0xb2 | 0xb3]))
+    } else {
+        false
+    };
     ensure!(
         !name.is_empty()
             && !device
