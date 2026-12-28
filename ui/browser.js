@@ -45,7 +45,8 @@ function showContextMenu(menu,e){
   menu.firstElementChild.focus();
 }
 function createArchiveView(){
-  const rows=$("archiveRows"), menu=$("entryMenu"), chosen=new Set();
+  const rows=$("archiveRows"), menu=$("entryMenu");
+  let chosen=new Set(), folderClick=null, drag=null;
   const collator=new Intl.Collator("ja",{numeric:true}), height=44;
   let path="",entries=[],prefix="",folder=[],visible=[],order="name",direction=1;
   let generation=0,loading=false,errorText="",first=-1,anchor=-1,cursor=-1;
@@ -66,6 +67,8 @@ function createArchiveView(){
     select.onchange();
   }
   function reset(){
+    cancelDrag();
+    folderClick=null;
     if(loading) invoke("stop_scan").catch(()=>{});
     generation++;
     entries=[];folder=[];visible=[];files=[];positions.clear();chosen.clear();
@@ -132,6 +135,7 @@ function createArchiveView(){
     if(focus)rows.focus();
   }
   function sort(){
+    const focused=visible[cursor];
     folder.sort((a,b)=>Number(b.directory)-Number(a.directory)||
       direction*((order==="size"?a.size-b.size:0)||collator.compare(a.name,b.name)));
     for(const [key,id] of [["name","sortName"],["size","sortSize"]]){
@@ -139,10 +143,11 @@ function createArchiveView(){
       $(id).dataset.order=state;
       $(id).setAttribute("aria-label",$(id).textContent+(state?"・"+state:"")+"で並べ替え");
     }
-    filter();
+    filter(focused);
   }
-  function filter(){
-    const current=visible[cursor];
+  function filter(current=visible[cursor]){
+    cancelDrag();
+    folderClick=null;
     anchor=-1;
     const term=$("search").value.toLowerCase();
     visible=term?folder.filter(f=>(f.searchName??=f.name.toLowerCase()).includes(term)):folder;
@@ -164,11 +169,8 @@ function createArchiveView(){
     if(active())updatePreview();
   }
   function sync(){
-    let here=0,all=visible.length>0;
-    for(const n of visible){here+=n.checked;if(n.checked!==n.items.length)all=false;}
-    $("all").checked=all;
-    $("all").indeterminate=!!here&&!all;
-    $("all").disabled=!visible.length;
+    let here=0;
+    for(const n of visible)here+=n.checked;
     $("unselect").hidden=!chosen.size;
     const hidden=chosen.size-here;
     $("itemsLabel").textContent=chosen.size?chosen.size.toLocaleString()+" 項目を選択"+(hidden?"（表示外 "+hidden+"）":"")+"　"+size(bytes):
@@ -182,12 +184,13 @@ function createArchiveView(){
     rows.removeAttribute("aria-activedescendant");
     for(const row of rows.querySelectorAll(".member")){
       const i=Number(row.dataset.index),node=visible[i];
-      const checked=node.checked===node.items.length;
+      const checked=drag?dragState(i,node):node.checked===node.items.length;
       row.classList.toggle("chosen",checked);
       row.classList.toggle("pointed",i===cursor);
       row.setAttribute("aria-selected",String(checked));
-      row.firstChild.checked=checked;
-      row.firstChild.indeterminate=!checked&&node.checked>0;
+      const partial=!checked&&node.checked>0&&node.checked<node.items.length&&(!drag||drag.extend);
+      row.classList.toggle("partial",partial);
+      row.setAttribute("aria-description",partial?"一部を選択中":"");
       if(i===cursor)rows.setAttribute("aria-activedescendant",row.id);
     }
   }
@@ -200,11 +203,16 @@ function createArchiveView(){
   }
   function clearSelection(){
     if(chosen.size)for(const n of folder)n.checked=0;
-    chosen.clear();bytes=0;anchor=-1;
+    chosen=new Set();bytes=0;anchor=-1;
   }
   function toggle(i,shift,additive){
     const n=visible[i];
     if(shift&&anchor>=0){
+      if(!additive){
+        const start=anchor;
+        clearSelection();
+        anchor=start;
+      }
       for(let j=Math.min(i,anchor);j<=Math.max(i,anchor);j++)mark(visible[j],true);
     }else{
       if(!additive)clearSelection();
@@ -214,6 +222,37 @@ function createArchiveView(){
     cursor=i;
     sync();updatePreview();
   }
+  // During drag only paint the viewport. Expand folders into member paths once on release.
+  function dragState(i,node){
+    const selected=node.checked===node.items.length;
+    if(i<drag.first||i>drag.last)return drag.extend&&selected;
+    return !drag.toggle||!selected;
+  }
+  const cancelDrag=installMarquee(rows,height,{
+    begin(e){
+      drag={first:0,last:-1,extend:e.ctrlKey||e.shiftKey,toggle:e.ctrlKey};
+    },
+    range(first,last,backwards){
+      drag.first=Math.max(0,first);
+      drag.last=Math.min(visible.length-1,last);
+      drag.backwards=backwards;
+      syncRows();
+    },
+    end(cancelled){
+      if(!drag)return;
+      const {first,last,extend,backwards}=drag;
+      if(!cancelled){
+        if(!extend)clearSelection();
+        for(let i=first;i<=last;i++)mark(visible[i],dragState(i,visible[i]));
+        anchor=first>last?-1:backwards?last:first;
+        cursor=first>last?-1:backwards?first:last;
+      }
+      drag=null;
+      sync();
+      if(!cancelled)updatePreview();
+    },
+    clear(){ $("unselect").click(); }
+  });
   function selectAll(on){
     for(const n of visible)mark(n,on);
     anchor=-1;sync();
@@ -255,9 +294,6 @@ function createArchiveView(){
     el.setAttribute("aria-setsize",visible.length);
     el.setAttribute("aria-posinset",i+1);
     el.setAttribute("aria-label",node.name+" "+(node.directory?"フォルダー ":"")+size(node.size));
-    const check=document.createElement("input");
-    check.type="checkbox";check.tabIndex=-1;
-    check.setAttribute("aria-label",node.name+" を選択");
     const label=document.createElement("span"),symbol=document.createElement("i");
     FZ.fileIcon(symbol,node.name,node.directory);
     label.className="filename";
@@ -277,13 +313,19 @@ function createArchiveView(){
     el.title=node.name;
     const amount=document.createElement("small");
     amount.textContent=size(node.size);
-    el.append(check,symbol,label,amount);
+    el.append(symbol,label,amount);
     el.onclick=e=>{
       rows.focus({preventScroll:true});
-      if(node.directory&&e.target!==check&&!e.ctrlKey&&!e.shiftKey)navigate(node.member+"/",true);
-      else toggle(i,e.shiftKey,e.ctrlKey||e.target===check);
+      // A double-click enters the folder without implicitly selecting all its descendants.
+      if(node.directory&&!e.ctrlKey&&!e.shiftKey&&e.detail===1)folderClick={node,chosen,bytes};
+      else if(e.detail!==2)folderClick=null;
+      toggle(i,e.shiftKey,e.ctrlKey);
     };
-    el.ondblclick=e=>{if(e.target!==check&&!node.directory)inspect(i);};
+    el.ondblclick=e=>{
+      if(e.ctrlKey||e.shiftKey)return;
+      if(folderClick?.node===node)({chosen,bytes}=folderClick);
+      inspect(i);
+    };
     el.oncontextmenu=e=>{e.preventDefault();rows.focus({preventScroll:true});context(i,e);};
     return el;
   }
@@ -315,8 +357,7 @@ function createArchiveView(){
       rows.focus();reveal();syncRows();updatePreview();
     }
   };
-  $("search").oninput=filter;
-  $("all").onchange=e=>selectAll(e.target.checked);
+  $("search").oninput=()=>filter();
   $("unselect").onclick=()=>{clearSelection();cursor=-1;sync();updatePreview();};
   $("up").onclick=()=>navigate(prefix.slice(0,prefix.lastIndexOf("/",prefix.length-2)+1),true);
   $("root").onclick=()=>navigate("",true);
@@ -326,16 +367,18 @@ function createArchiveView(){
   $("takeSelected").onclick=()=>{menu.hidePopover();$("unpack").click();};
   $("takeAll").onclick=()=>{menu.hidePopover();configure("all");};
   document.addEventListener("keydown",e=>{
-    if(!active()||e.isComposing||document.querySelector("dialog[open],:popover-open")||e.target.matches("input:not([type=checkbox]),select"))return;
+    if(drag){e.preventDefault();return;}
+    if(e.defaultPrevented||!active()||e.isComposing||document.querySelector("dialog[open],:popover-open")||e.target.matches("input,select"))return;
     if(e.ctrlKey&&e.key.toLowerCase()==="a"){e.preventDefault();selectAll(true);return;}
     if(e.ctrlKey&&e.key.toLowerCase()==="f"){e.preventDefault();searchMode(true);return;}
     if(e.key==="Escape"&&!$("searchBox").hidden){e.preventDefault();$("hideSearch").click();return;}
-    if(e.key==="Backspace"){e.preventDefault();$("up").click();return;}
+    if(e.key==="Escape"){e.preventDefault();$("unselect").click();return;}
+    if(e.key==="Backspace"){e.preventDefault();$(prefix?"up":"archiveBack").click();return;}
     if(e.target!==rows||!visible.length||e.ctrlKey)return;
     const i=Math.max(0,cursor);
     if(["ArrowDown","ArrowUp","Home","End"].includes(e.key)){
       const next=e.key==="Home"?0:e.key==="End"?visible.length-1:Math.max(0,Math.min(visible.length-1,cursor+(e.key==="ArrowDown"?1:-1)));
-      if(e.shiftKey)toggle(next,true,true);
+      if(e.shiftKey)toggle(next,true,false);
       else {cursor=anchor=next;syncRows();updatePreview();}
       reveal();
     }else if(e.key===" ")toggle(i,e.shiftKey,true);
@@ -346,7 +389,7 @@ function createArchiveView(){
     e.preventDefault();
   });
   return {show,reset,updatePreview,scope,canConfigure,selected:()=>chosen.size?[...chosen]:null,
-    leave(){savedScroll=rows.scrollTop;preview.hide();},
+    leave(){cancelDrag();savedScroll=rows.scrollTop;preview.hide();},
     stopIfLoading(){if(loading)reset();},
     clear(){clearSelection();sync();}};
 }

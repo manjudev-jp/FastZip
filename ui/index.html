@@ -67,7 +67,6 @@
       </aside>
       <section id="localFiles" aria-label="ファイル一覧">
         <div class="localHead localGrid">
-          <input id="localAll" type="checkbox" aria-label="表示中の項目をすべて選択">
           <button data-sort="name">名前</button><button data-sort="modified">更新日時</button>
           <button data-sort="type">種類</button><button data-sort="size">サイズ</button>
         </div>
@@ -103,7 +102,6 @@
           <button class="icon" id="hideSearch" aria-label="検索を閉じる"><i data-icon="x"></i></button>
         </div>
         <div class="columns inline">
-          <input type="checkbox" id="all" aria-label="表示中の項目をすべて選択">
           <button id="sortName">名前</button><button id="sortSize">サイズ</button>
         </div>
         <div id="archiveRows" tabindex="0" role="listbox" aria-multiselectable="true" aria-label="圧縮ファイルの内容"></div>
@@ -228,9 +226,10 @@
     <p class="note">現在のユーザーだけに適用されます。FastZip.exe を移動する前に設定をオフにしてください。</p>
   </div>
   <div id="guide" hidden>
-    <h3>圧縮する</h3><p>「ファイル」で対象にチェックを入れて「圧縮」を押します。フォルダーはダブルクリックで移動できます。別の場所からまとめるときは上部の「追加」から圧縮リストに追加します。</p>
+    <h3>選択する</h3><p>Ctrl + クリックで選択を追加・解除し、Shift + クリックで範囲を選択します。Ctrl + A で全選択、Esc で解除できます。ドラッグ中の Esc は選択を元に戻します。</p>
+    <h3>圧縮する</h3><p>一覧でドラッグして対象を囲み、青く選択された状態で「圧縮」を押します。フォルダーはダブルクリックで移動できます。別の場所からまとめるときは上部の「追加」から圧縮リストに追加します。</p>
     <h3>プレビュー</h3><p>ファイル一覧で「プレビュー」を押すと右側に表示されます。境界をドラッグして幅を調整できます。ダブルクリックか Enter で大きく表示し、Esc で戻ります。</p>
-    <h3>圧縮ファイルを開く・展開する</h3><p>ZIP・7z・tar.gz（.tgz）の名前をクリックすると中身を表示します。チェックして「展開」を押すと展開設定に進みます。何も選ばずに「展開」を押すとファイルを選べます。チェックした項目は検索・階層移動後も残ります。</p>
+    <h3>圧縮ファイルを開く・展開する</h3><p>ZIP・7z・tar.gz（.tgz）の名前をクリックすると中身を表示します。名前以外の列を選んで「展開」を押すと展開設定に進みます。何も選ばずに「展開」を押すとファイルを選べます。圧縮ファイル内で選択した項目は検索・階層移動後も残ります。</p>
     <h3>エクスプローラーから使う</h3><p>右上の「…」から「Windows 連携」を開くと、右クリックメニューを追加できます。「FastZip」にカーソルを合わせて操作を選びます。</p>
     <h3>ショートカット</h3><p>Ctrl + O でファイル選択、Ctrl + F で一覧を検索、Ctrl + Enter で圧縮・展開設定を開きます。</p>
     <p class="note">履歴はアプリの終了時に消えます。暗号化された圧縮ファイルやリンクの展開には対応していません。1回の上限は合計64 GiB、10万項目です。</p>

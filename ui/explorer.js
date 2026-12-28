@@ -1,4 +1,92 @@
 "use strict";
+// Keep coordinates in list space. Virtual rows may be recycled while dragging.
+function installMarquee(rows,height,{begin,range,end,clear}){
+  const box=document.createElement("div");
+  box.className="selectionBox";
+  box.hidden=true;
+  box.setAttribute("aria-hidden","true");
+  rows.parentElement.append(box);
+  let down,point,x0,y0,frame,previous,blockClick=false;
+  function draw(){
+    cancelAnimationFrame(frame);
+    const rect=rows.getBoundingClientRect();
+    if(!rows.clientHeight)return finish(true);
+    const y=point.clientY-rect.top, h=rows.clientHeight;
+    const delta=y<18?y-18:y>h-18?y-h+18:0;
+    if(delta&&Math.abs(point.clientY-down.clientY)>4){
+      const top=rows.scrollTop;
+      rows.scrollTop+=Math.sign(delta)*Math.min(28,Math.ceil(Math.abs(delta)/3));
+      if(top!==rows.scrollTop)frame=requestAnimationFrame(draw);
+    }
+    const x=Math.max(0,Math.min(rows.clientWidth,point.clientX-rect.left));
+    const y1=Math.max(0,Math.min(h,y));
+    const start=Math.max(0,Math.min(h,y0-rows.scrollTop));
+    box.style.left=rows.offsetLeft+Math.min(x0,x)+"px";
+    box.style.top=rows.offsetTop+Math.min(start,y1)+"px";
+    box.style.width=Math.max(1,Math.abs(x-x0))+"px";
+    box.style.height=Math.max(1,Math.abs(y1-start))+"px";
+    const index=Math.floor((y1+rows.scrollTop)/height),origin=Math.floor(y0/height);
+    if(index!==previous){
+      previous=index;
+      range(Math.min(origin,index),Math.max(origin,index),index<origin);
+    }
+  }
+  function move(e){
+    if(e.pointerId!==down.pointerId)return;
+    if(!(e.buttons&1))return finish(true);
+    if(box.hidden){
+      if(Math.hypot(e.clientX-down.clientX,e.clientY-down.clientY)<5)return;
+      rows.setPointerCapture(e.pointerId);
+      rows.focus({preventScroll:true});
+      box.hidden=false;
+      blockClick=true;
+      begin(down);
+    }
+    point=e;draw();
+  }
+  function finish(cancelled){
+    if(!down)return;
+    const id=down.pointerId;
+    down=point=previous=null;
+    cancelAnimationFrame(frame);
+    window.removeEventListener("pointermove",move);
+    window.removeEventListener("pointerup",up);
+    window.removeEventListener("pointercancel",up);
+    window.removeEventListener("blur",cancel);
+    window.removeEventListener("keydown",key,true);
+    if(rows.hasPointerCapture(id))rows.releasePointerCapture(id);
+    if(!box.hidden){box.hidden=true;end(cancelled);}
+  }
+  function up(e){if(e.pointerId===down.pointerId)finish(e.type==="pointercancel");}
+  function cancel(){finish(true);}
+  function key(e){
+    if(e.key==="Escape"&&!box.hidden){
+      e.stopPropagation();e.preventDefault();cancel();
+    }
+  }
+  rows.addEventListener("pointerdown",e=>{
+    if(e.button!==0||!e.isPrimary)return;
+    blockClick=false;
+    const rect=rows.getBoundingClientRect();
+    if(e.pointerType==="touch"||e.clientX>=rect.left+rows.clientWidth)return;
+    cancel();
+    down=e;
+    x0=e.clientX-rect.left;
+    y0=e.clientY-rect.top+rows.scrollTop;
+    window.addEventListener("pointermove",move);
+    window.addEventListener("pointerup",up);
+    window.addEventListener("pointercancel",up);
+    window.addEventListener("blur",cancel);
+    window.addEventListener("keydown",key,true);
+  });
+  rows.addEventListener("click",e=>{
+    if(blockClick){
+      blockClick=false;e.stopImmediatePropagation();e.preventDefault();
+    }else if(!e.target.closest('[role="option"]')&&e.clientX<rows.getBoundingClientRect().left+rows.clientWidth)clear();
+  },true);
+  return cancel;
+}
+
 function createExplorer(){
   const rows=$("localRows"),search=$("localSearch"),selected=new Set(),history=[];
   const names={downloads:"ダウンロード",desktop:"デスクトップ",documents:"ドキュメント",pictures:"ピクチャ",home:"ホーム"};
@@ -66,6 +154,7 @@ function createExplorer(){
     filter(keep);
   }
   function filter(keep=false){
+    cancelDrag();
     const focused=items[cursor],start=items[anchor];
     const term=search.value.toLowerCase();
     items=(folder?.items||[]).filter(f=>!term||f.name.toLowerCase().includes(term));
@@ -82,15 +171,12 @@ function createExplorer(){
   }
   function sync(){
     const count=selected.size;
-    $("localAll").disabled=!items.length;
-    $("localAll").checked=!!count&&count===items.length;
-    $("localAll").indeterminate=!!count&&count<items.length;
     $("localCount").textContent=items.length.toLocaleString()+" 項目"+(count?"　"+count.toLocaleString()+" 項目を選択":"")+(folder?.skipped?"　読込不可 "+folder.skipped+" 件":"");
     $("hint").textContent=count?(screen==="selection"?"「追加」で圧縮リストに追加":"Esc で選択を解除"):screen==="selection"?"ドロップで追加":pack.items.length?"圧縮リストに "+pack.items.length+" 項目　「圧縮」で再開":"ファイルをドロップして追加";
     rows.removeAttribute("aria-activedescendant");
     for(const el of rows.querySelectorAll(".localRow")){
       const i=+el.dataset.index,checked=selected.has(items[i]);
-      el.setAttribute("aria-selected",String(checked));el.firstChild.checked=checked;
+      el.setAttribute("aria-selected",String(checked));
       el.classList.toggle("pointed",cursor===i);
       if(cursor===i)rows.setAttribute("aria-activedescendant",el.id);
     }
@@ -115,20 +201,19 @@ function createExplorer(){
     const el=document.createElement("div");
     el.className="localRow localGrid";el.dataset.index=i;el.id="local-"+i;
     el.setAttribute("role","option");el.setAttribute("aria-setsize",items.length);el.setAttribute("aria-posinset",i+1);
-    const check=document.createElement("input");check.type="checkbox";check.tabIndex=-1;check.setAttribute("aria-label",f.name+" を選択");
     const label=document.createElement("span"),symbol=document.createElement("i"),name=document.createElement("span");
     FZ.fileIcon(symbol,f.name,f.directory);name.textContent=f.name;label.append(symbol,name);
     label.className="localName";el.title=f.name;
-    el.append(check,label);
+    el.append(label);
     for(const value of [f.modified?date.format(f.modified*1000):"—",f.type,f.directory?"":size(f.size)]){
       const col=document.createElement("span");col.textContent=value;el.append(col);
     }
     el.onclick=e=>{
       rows.focus({preventScroll:true});
-      if(e.target!==check&&!e.ctrlKey&&!e.shiftKey&&label.contains(e.target)&&isArchive([f]))return open(f);
-      selectItem(i,e.ctrlKey||e.target===check,e.shiftKey);
+      if(!e.ctrlKey&&!e.shiftKey&&label.contains(e.target)&&isArchive([f]))return open(f);
+      selectItem(i,e.ctrlKey,e.shiftKey);
     };
-    el.ondblclick=e=>{if(e.target!==check)open(f);};
+    el.ondblclick=e=>{if(!e.ctrlKey&&!e.shiftKey)open(f);};
     el.oncontextmenu=e=>{
       e.preventDefault();
       if(!selected.has(f))selectItem(i,false,false);
@@ -156,11 +241,48 @@ function createExplorer(){
   rows.onscroll=paint;
   new ResizeObserver(()=>{first=-1;paint();}).observe(rows);
   function selectAll(on){
-    selected.clear();if(on)for(const f of items)selected.add(f);else cursor=-1;sync();updatePreview();
+    selected.clear();
+    if(on)for(const f of items)selected.add(f);
+    else cursor=anchor=-1;
+    sync();updatePreview();
   }
-  $("localAll").onchange=e=>selectAll(e.target.checked);
+  let drag;
+  const cancelDrag=installMarquee(rows,height,{
+    begin(e){
+      drag={initial:new Set(selected),toggle:e.ctrlKey,add:e.shiftKey||e.ctrlKey,cursor,anchor};
+      if(!drag.add)selected.clear();
+    },
+    range(first,last,backwards){
+      const hi=Math.min(last,items.length-1);
+      // Update just the changing edges, including rows outside the viewport.
+      const change=(lo,high,inside)=>{
+        for(let i=lo;i<=high;i++){
+          const was=drag.add&&drag.initial.has(items[i]);
+          const on=inside?!(drag.toggle&&was):was;
+          if(on)selected.add(items[i]);else selected.delete(items[i]);
+        }
+      };
+      const lo=Math.min(first,items.length);
+      const {left=lo,right=lo-1}=drag;
+      change(left,lo-1,false);change(hi+1,right,false);
+      change(lo,left-1,true);change(right+1,hi,true);
+      drag.left=lo;drag.right=hi;
+      cursor=lo>hi?-1:backwards?lo:hi;
+      anchor=lo>hi?-1:backwards?hi:lo;
+      sync();
+    },
+    end(cancelled){
+      if(cancelled){
+        selected.clear();
+        for(const item of drag.initial)selected.add(item);
+        cursor=drag.cursor;anchor=drag.anchor;sync();
+      }
+      drag=null;updatePreview();
+    },
+    clear:()=>selectAll(false)
+  });
   rows.onkeydown=e=>{
-    if(e.isComposing||e.ctrlKey&&e.key==="Enter")return;
+    if(drag||e.isComposing||e.ctrlKey&&e.key==="Enter")return;
     if(e.ctrlKey&&e.key.toLowerCase()==="a")selectAll(true);
     else if(e.key==="Escape")selectAll(false);
     else if(e.key==="Backspace")$("parent").click();
@@ -169,7 +291,8 @@ function createExplorer(){
     else if(e.key===" ")selectItem(Math.max(cursor,0),true,e.shiftKey);
     else if(["ArrowUp","ArrowDown","Home","End"].includes(e.key)){
       const i=e.key==="Home"?0:e.key==="End"?items.length-1:Math.max(0,Math.min(items.length-1,cursor+(e.key==="ArrowDown"?1:-1)));
-      selectItem(i,false,e.shiftKey);
+      if(e.ctrlKey&&!e.shiftKey){cursor=i;sync();updatePreview();}
+      else selectItem(i,e.ctrlKey,e.shiftKey);
       if(i*height<rows.scrollTop)rows.scrollTop=i*height;
       else if((i+1)*height>rows.scrollTop+rows.clientHeight)rows.scrollTop=(i+1)*height-rows.clientHeight;
       paint();
@@ -192,8 +315,7 @@ function createExplorer(){
       current=pack;render();return;
     }
     // Only the visible selection belongs to a direct compression command.
-    pack.items=[...selected];pack.name="";
-    selectAll(false);current=pack;render();configure();
+    compressSelection([...selected]);
   }
   $("localPack").onclick=()=>{$("localMenu").hidePopover();compress();};
   return {visit,compress,sync,deselect:()=>selectAll(false),updatePreview,selection:()=>[...selected],extract(){

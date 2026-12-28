@@ -1,4 +1,4 @@
-#browser {display:flex;flex-direction:column;min-height:0}
+#browser {position:relative;display:flex;flex-direction:column;min-height:0}
 #root {flex:1;justify-content:flex-start;padding:0 6px;gap:8px}
 #root i {color:var(--action)}
 #up svg {transform:rotate(-90deg)}
@@ -15,17 +15,16 @@
 .columns [data-order=昇順]::before {border-bottom-color:var(--action)}
 .columns [data-order=降順]::after {border-top-color:var(--action)}
 #sortSize {margin-left:auto;padding-left:16px}
-#browser input[type=checkbox] {margin:0;width:16px;height:16px;flex:none;cursor:pointer;appearance:none;border:1px solid var(--stroke);border-radius:4px;background:var(--surface);display:grid;place-items:center;transition:background var(--switch),border-color var(--switch)}
-#browser input[type=checkbox]:is(:hover,:checked) {border-color:var(--accent)}
-#browser input[type=checkbox]:checked {background:var(--accent)}
-#browser input[type=checkbox]:checked::before {content:"";width:4px;height:8px;border:solid var(--on-accent);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
-#browser input[type=checkbox]:indeterminate::before {content:"";width:8px;height:8px;background:var(--accent);border:0;transform:none}
-@media(forced-colors:active){#browser input[type=checkbox]{appearance:auto}}
 #archiveRows {min-height:0;flex:1;overflow:auto;scrollbar-gutter:stable}
 #archiveRows:focus-visible {outline:1px solid var(--action);outline-offset:-1px}
-.member {height:44px;display:flex;align-items:center;gap:12px;padding:0 20px;cursor:pointer;transition:background var(--switch)}
+.member {height:44px;display:flex;align-items:center;gap:12px;padding:0 20px;cursor:default}
 .member:hover {background:var(--subtle)}
-.member.chosen {background:var(--selected)}
+.member.chosen {background:var(--row-selection)}
+.member.partial {box-shadow:inset 4px 0 light-dark(#1576cb,#79bcff)}
+@media(forced-colors:active){
+  .member.chosen {outline:2px solid Highlight;outline-offset:-2px}
+  .member.partial {border-left:4px solid Highlight}
+}
 .member>button {padding:0 4px;flex:1;justify-content:flex-start;font-weight:400;gap:10px}
 .member>button:enabled:hover {background:none}
 .member small {font-variant-numeric:tabular-nums}
@@ -41,7 +40,7 @@ i[data-kind=pdf] {color:light-dark(#bc3341,#ff9199)}
 i[data-kind=table] {color:light-dark(#167147,#7fd8a4)}
 .member button {font-weight:400}
 .member small {font-size:13px}
-.member.chosen:hover {background:var(--selected-hover)}
+.member.chosen:hover {background:var(--row-selection-hover)}
 .columns,#summary,#archiveSummary {background:var(--canvas)}
 #archiveSummary {border:0;border-top:1px solid var(--line);min-height:44px;color:var(--muted);font-size:12px;gap:4px}
 #unselect {font-size:12px;height:28px;color:var(--action);padding:0 6px}

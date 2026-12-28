@@ -34,26 +34,32 @@
 #places i {color:var(--muted)}
 #places [aria-current=true] i {color:var(--action)}
 #localFiles {display:flex;flex-direction:column;min-width:0;position:relative;container-type:inline-size}
-.localGrid {display:grid;align-items:center;grid-template-columns:22px minmax(0,1fr) 150px 116px 92px;column-gap:8px;padding:0 18px}
+.localGrid {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 150px 116px 92px;column-gap:8px;padding:0 18px}
 .localHead {height:40px;flex:none;border-bottom:1px solid var(--line);color:var(--muted);padding-right:32px}
 .localHead button {padding:0 0 0 10px;justify-content:flex-start;border-radius:0;border-left:1px solid var(--line);height:24px;font-size:13px}
 .localHead button:first-of-type {border:0}
-.localHead button:last-child {grid-row:1;grid-column:5;justify-content:flex-end}
+.localHead button:last-child {grid-row:1;grid-column:4;justify-content:flex-end}
 .localHead [data-direction]:not([data-direction=""]) {color:var(--action);font-weight:600}
 .localHead [data-direction]:not([data-direction=""])::after {content:"";width:6px;height:6px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(-45deg) translateY(2px)}
 .localHead [data-direction=desc]::after {transform:rotate(135deg) translateY(2px)!important}
 #localRows {overflow:auto;scrollbar-gutter:stable;flex:1;outline-offset:-2px;min-height:0}
 .localRow {height:44px;cursor:default;transition:background var(--press);font-variant-numeric:tabular-nums}
 .localRow:hover {background:var(--hover)}
-.localRow[aria-selected=true] {background:var(--selected)}
-.localRow[aria-selected=true]:hover {background:var(--selected-hover)}
+:root {--row-selection:light-dark(#cde7ff,#15476d);--row-selection-hover:light-dark(#b9dcff,#185583)}
+.localRow[aria-selected=true] {background:var(--row-selection)}
+.localRow[aria-selected=true]:hover {background:var(--row-selection-hover)}
+.localRow[aria-selected=true]>span:not(.localName) {color:inherit}
+.selectionBox {position:absolute;z-index:2;pointer-events:none;border:1px solid light-dark(#0078d4,#69baff);background:rgb(0 120 215 / 18%)}
+@media(forced-colors:active){
+  .selectionBox {border-color:Highlight}
+  .localRow[aria-selected=true] {outline:2px solid Highlight;outline-offset:-2px}
+}
 #localRows:focus-visible[aria-activedescendant] {outline:none}
 #localRows:focus-visible .pointed {outline:2px solid var(--action);outline-offset:-2px}
-.localGrid input {width:16px;height:16px;margin:0;accent-color:var(--accent);cursor:pointer}
 .localRow span {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .localRow>span:not(.localName) {padding-left:10px;color:var(--muted);font-size:13px}
 .localRow>span:last-child {text-align:right;padding:0}
-.localName {display:flex;align-items:center;gap:10px;padding-left:8px}
+.localName {display:flex;align-items:center;gap:10px;padding-left:8px;justify-self:start;max-width:100%}
 .localName:has([data-kind=zip]) {cursor:pointer}
 .localName:has([data-kind=zip]):hover span {text-decoration:underline}
 .localName svg {width:22px;height:22px}
@@ -62,14 +68,14 @@
 #localMenu {inset:auto;margin:0;padding:5px;min-width:170px}
 #localMenu button {width:100%;justify-content:flex-start}
 @container (max-width:700px) {
-  .localGrid {grid-template-columns:20px minmax(0,1fr) 140px 84px;padding-left:12px}
-  .localGrid>:nth-child(4) {display:none}
-  .localHead button:last-child {grid-column:4}
-}
-@container (max-width:480px){
-  .localGrid {grid-template-columns:20px minmax(0,1fr) 84px}
+  .localGrid {grid-template-columns:minmax(0,1fr) 140px 84px;padding-left:12px}
   .localGrid>:nth-child(3) {display:none}
   .localHead button:last-child {grid-column:3}
+}
+@container (max-width:480px){
+  .localGrid {grid-template-columns:minmax(0,1fr) 84px}
+  .localGrid>:nth-child(2) {display:none}
+  .localHead button:last-child {grid-column:2}
 }
 @media(max-height:620px){
   #places {padding-top:10px}
