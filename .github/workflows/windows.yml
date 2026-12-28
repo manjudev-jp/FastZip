@@ -41,7 +41,10 @@ jobs:
       - name: Package and verify
         env:
           RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-        run: ./scripts/package.ps1 -Tag $env:RELEASE_TAG
+        run: |
+          ./scripts/package.ps1 -Tag $env:RELEASE_TAG
+          $version = (Get-Content tauri.conf.json -Raw | ConvertFrom-Json).version
+          Copy-Item -LiteralPath "docs/releases/v$version.md" -Destination target/package/notes.md -ErrorAction Stop
       - name: Install, launch and uninstall FastZip
         timeout-minutes: 5
         env:
@@ -70,6 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum --check --strict SHA256SUMS.txt
+          test -s notes.md
           test -s FastZip-*-win-x64-setup.exe
           unzip -t FastZip-*-win-x64.zip
           unzip -p FastZip-*-win-x64.zip FastZip.exe | cmp - FastZip.exe
@@ -100,6 +104,5 @@ jobs:
           zip="FastZip-${TAG#v}-win-x64.zip"
           sha256sum --check --strict SHA256SUMS.txt
           gh release create "$TAG" --verify-tag --draft --title "FastZip ${TAG#v}" \
-            --notes "Windows x64 用です。インストールする場合は $setup を実行してください。WebView2 がない場合はダウンロードします。ポータブル版は $zip を展開して FastZip.exe を起動してください。" \
-            --generate-notes "$setup" "$zip" FastZip.exe SHA256SUMS.txt
+            --notes-file notes.md "$setup" "$zip" FastZip.exe SHA256SUMS.txt
           gh release edit "$TAG" --draft=false
