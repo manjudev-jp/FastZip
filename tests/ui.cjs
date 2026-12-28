@@ -16,12 +16,14 @@ function mock(){
       if(name==="choose")return window.pick;
       if(name==="places")return ["downloads","desktop","documents","pictures","home"].map(k=>[k,"C:/Users/Test/"+k]);
       if(name==="folder"){
+        if(window.largeFolder)return {path:args.path,items:window.largeFolder,skipped:0};
         const files=args.path.endsWith("desktop")?Array.from({length:500},(_,i)=>"item"+i+".txt"):["プロジェクト資料","写真","配布資料.zip","デザイン素材.7z","会議メモ.txt","売上レポート.xlsx","旅行の記録.jpg","請求書.pdf","バックアップ.tar.gz","ロゴ.png","契約書.docx","仕様書.pdf"];
         return {path:args.path,parent:"C:/Users/Test",skipped:0,items:files.map((n,i)=>({
           path:args.path+"/"+n,directory:i<2,size:(i+1)*231374,modified:1797540000-i*162540
         }))};
       }
       if(name==="browse"){
+        if(window.largeArchive)return window.largeArchive;
         if(args.path.endsWith("bad.zip"))throw "破損しています";
         return (args.path.endsWith("many.zip")?Array.from({length:500},(_,i)=>"image"+i+".jpg"):list)
           .map((path,i)=>({path,size:path.endsWith(".png")?atob(sample).length:34567*(i+1),directory:false}));

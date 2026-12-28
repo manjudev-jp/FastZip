@@ -30,6 +30,11 @@ fn main() -> anyhow::Result<()> {
         })
         .collect::<Vec<_>>();
     for (name, files, bytes, format) in [
+        ("media", 64, 1024usize * 1024, Format::Zip),
+        ("docs", 128, 512 * 1024, Format::Zip),
+        ("tree", 320, 192 * 1024, Format::Zip),
+        ("media-7z", 12, 1024 * 1024, Format::Seven),
+        ("logs", 64, 512 * 1024, Format::TarGz),
         ("mixed", 128, 512usize * 1024, Format::Zip),
         ("small", 1300, 24 * 1024, Format::Zip),
         ("single", 1, 32 * 1024 * 1024, Format::Zip),
@@ -44,7 +49,7 @@ fn main() -> anyhow::Result<()> {
             continue;
         }
         let root = temp.path().join(name);
-        let data = if name.starts_with("noise") {
+        let mut data = if name.starts_with("noise") || name.starts_with("media") {
             let mut data = random.repeat(bytes.div_ceil(random.len()));
             for v in &mut data {
                 seed ^= seed << 13;
@@ -57,7 +62,26 @@ fn main() -> anyhow::Result<()> {
             block.repeat(bytes.div_ceil(block.len()))
         };
         fs::create_dir(&root)?;
+        let vary = |data: &mut [u8], seed: &mut u64| {
+            if matches!(name, "media" | "media-7z" | "tree" | "docs" | "logs") {
+                for chunk in data.chunks_mut(4096) {
+                    let n = if name.starts_with("media") {
+                        4096
+                    } else {
+                        1024
+                    };
+                    for b in &mut chunk[..n] {
+                        *seed ^= *seed << 13;
+                        *seed ^= *seed >> 7;
+                        *seed ^= *seed << 17;
+                        *b = *seed as u8;
+                    }
+                }
+            }
+        };
+        let initial = seed;
         for i in 0..files {
+            vary(&mut data, &mut seed);
             let dir = root.join(format!("dir{}", i % 20));
             fs::create_dir_all(&dir)?;
             fs::write(dir.join(format!("item{i}.bin")), &data[..bytes])?;
@@ -89,7 +113,9 @@ fn main() -> anyhow::Result<()> {
             ));
             assert_eq!(out.bytes, result.bytes);
             assert_eq!(out.items, result.items);
+            let mut verification_seed = initial;
             for i in 0..files {
+                vary(&mut data, &mut verification_seed);
                 let p = result
                     .path
                     .join(name)
