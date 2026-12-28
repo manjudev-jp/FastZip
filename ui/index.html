@@ -201,7 +201,13 @@
         </div>
       </div>
       <p id="explain" hidden>同名のフォルダーがある場合は連番を付けます。</p>
-      <label class="toggle">完了後にフォルダーを開く<input type="checkbox" id="autoOpen" role="switch"></label>
+      <details id="finishOptions">
+        <summary>完了後の動作・設定の保存</summary>
+        <label class="toggle">保存先フォルダーを開く<input type="checkbox" id="autoOpen" role="switch"></label>
+        <label class="toggle">成功したら FastZip を閉じる<input type="checkbox" id="autoClose" role="switch"></label>
+        <label class="toggle">次回もこの設定を使う<input type="checkbox" id="remember" role="switch"></label>
+        <small id="rememberHelp"></small>
+      </details>
     </div>
     <div id="actions" class="inline">
       <button id="dismissOutput" class="secondary">キャンセル</button>

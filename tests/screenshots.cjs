@@ -39,7 +39,10 @@ async function capture(){
         await page.screenshot({path:dir+"/"+name+".png"});
         if(name==="home"||name==="compress"){
           await page.evaluate(()=>applyTheme("dark"));
-          if(name==="compress")await page.locator("#autoOpen").click();
+          if(name==="compress"){
+            await page.locator("#finishOptions summary").click();
+            await page.locator("#autoOpen").click();
+          }
           else {
             await page.locator("#localRows").focus();
             await page.keyboard.press("ArrowDown");

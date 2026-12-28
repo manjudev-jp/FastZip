@@ -29,7 +29,12 @@ main:has(#viewer:not([hidden])) {grid-template-columns:minmax(0,var(--list,.66fr
 #options {padding:20px 24px 0}
 #outputDialog .setting {display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;column-gap:12px}
 #outputDialog .setting :is(h3,label) {font-weight:500;margin:0}
-#outputDialog .toggle,#explain {margin-left:122px}
+#explain {margin-left:122px}
+#finishOptions {margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+#finishOptions summary {cursor:pointer;font-weight:500}
+#finishOptions .toggle {font-size:14px;margin-top:6px}
+#finishOptions small {display:block;margin-top:4px}
+#outputDialog #actions {position:sticky;bottom:0;z-index:2}
 #destination span {flex:1;text-align:left}
 #outputDialog #actions {padding:16px 24px;background:var(--canvas);border-top:1px solid var(--line)}
 #outputDialog #actions button {height:36px;min-width:100px}

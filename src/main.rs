@@ -175,6 +175,14 @@ async fn process(
 }
 
 #[tauri::command]
+fn close_after_success(window: Window, worker: State<Worker>) -> Result<(), String> {
+    if worker.busy.load(Ordering::SeqCst) {
+        return Err("処理中は閉じられません".into());
+    }
+    window.close().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn cancel(worker: State<Worker>) {
     worker.cancel.store(true, Ordering::SeqCst);
 }
@@ -220,6 +228,7 @@ fn main() {
             choose,
             process,
             cancel,
+            close_after_success,
             set_theme,
             open_folder
         ])

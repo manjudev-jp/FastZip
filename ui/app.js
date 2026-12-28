@@ -7,10 +7,17 @@ const parent = path => path.slice(0, Math.max(path.lastIndexOf("/"),path.lastInd
 const archive = /\.(zip|7z|tar\.gz|tgz)$/i;
 const isArchive = files => files.length===1 && !files[0].directory && archive.test(files[0].path);
 const records = [];
-const draft = () => ({ items:[], name:"", destination:"", autoOpen:false });
-const pack = draft(), unpack = draft();
+function draft(key){
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem(key));}catch{}
+  return {key,items:[],name:"",destination:"",autoOpen:saved?.autoOpen===true,
+    autoClose:saved?.autoClose===true,remember:!!saved,
+    format:["zip","7z","tar.gz"].includes(saved?.format)?saved.format:"zip",
+    level:[1,6,9].includes(saved?.level)?saved.level:6};
+}
+const pack=draft("fastzip.compress"),unpack=draft("fastzip.extract");
 const preview=createPreview(),browser=createArchiveView();
-let current=pack, format="zip", level=6, screen="empty", picking=false, resultFolder="";
+let current=pack, format=pack.format, level=pack.level, screen="empty", picking=false, resultFolder="";
 const extracting = () => current===unpack;
 const busy = () => screen==="working";
 
@@ -194,6 +201,9 @@ function settings(){
   $("destination").title=destination || (items.length?parent(items[0].path):"保存先を変更");
   $("reset").hidden=!destination;
   $("autoOpen").checked=autoOpen;
+  $("autoClose").checked=current.autoClose;
+  $("remember").checked=current.remember;
+  $("rememberHelp").textContent=(ext?"展開時の完了動作":"圧縮形式・レベルと完了動作")+"を保存します。保存先や名前は保存しません。";
   select($("formats"),document.querySelector('[data-format="'+format+'"]'));
   select($("level"),document.querySelector('[data-level="'+level+'"]'));
 }
@@ -202,11 +212,12 @@ function configure(scope="normal"){
   if(picking||busy()||document.querySelector("dialog[open]"))return;
   if(screen!=="browser"&&screen!=="selection")return;
   if(extracting() ? !browser.canConfigure() : $("packStart").disabled)return;
-  previousOptions={name:current.name,destination:current.destination,autoOpen:current.autoOpen,format,level};
+  previousOptions={name:current.name,destination:current.destination,autoOpen:current.autoOpen,autoClose:current.autoClose,remember:current.remember,format,level};
   settings();
   $("scopeSetting").hidden=!extracting();
   $("applyOutput").textContent=extracting()?"展開する":"圧縮する";
   if(extracting())browser.scope(scope);
+  $("finishOptions").open=current.autoClose||current.autoOpen||current.remember;
   $("outputDialog").showModal();
 }
 function discardOptions(){
@@ -224,6 +235,11 @@ $("applyOutput").onclick=()=>{
     $("name").focus();return;
   }
   const scope=extracting()?$("scope").value:"normal";
+  try{
+    const {autoOpen,autoClose,remember,key}=current;
+    if(remember)localStorage.setItem(key,JSON.stringify(extracting()?{autoOpen,autoClose}:{autoOpen,autoClose,format,level}));
+    else localStorage.removeItem(key);
+  }catch{return error("設定を保存できませんでした。");}
   previousOptions=null;
   $("outputDialog").close();
   start(scope);
@@ -254,7 +270,7 @@ function render(next=current.items.length?(extracting()?"browser":"selection"):"
   if(screen==="browser") browser.show(current.items[0].path).catch(error);
 }
 $("name").oninput=()=>{current.name=$("name").value;};
-$("autoOpen").onchange=()=>current.autoOpen=$("autoOpen").checked;
+for(const id of ["autoOpen","autoClose","remember"])$(id).onchange=()=>current[id]=$(id).checked;
 function clear(){
   if(extracting()) browser.reset();
   current.items=[];
@@ -269,7 +285,7 @@ $("defaults").onclick=()=>{
   if(!extracting()) {format="zip"; level=6;}
   current.name="";
   current.destination="";
-  current.autoOpen=false;
+  current.autoOpen=current.autoClose=current.remember=false;
   settings();
 };
 function changeMode(target){
@@ -393,7 +409,12 @@ async function start(scope="normal"){
     $("details").textContent=result.items.toLocaleString()+" 項目　"+amounts+"　"+duration;
     if(!selected){current.items=[];current.name="";}
     render("done");
-    if(current.autoOpen) openFolder(resultFolder);
+    const {autoOpen,autoClose}=current;
+    if(!current.remember)current.autoOpen=current.autoClose=false;
+    try{
+      if(autoOpen)await invoke("open_folder",{path:resultFolder});
+      if(autoClose&&screen==="done"&&!$("cancel").disabled)await invoke("close_after_success");
+    }catch(e){dialog("完了後の操作に失敗しました",String(e));}
   } catch(e) {
     render();
     if(e!=="cancelled")error(e);
