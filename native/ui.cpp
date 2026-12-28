@@ -190,9 +190,9 @@ void paint(HDC dc){
     fill(dc,{0,top-1,split,top},c.line);
     fill(dc,{0,bottom,width,bottom+1},c.line);
     if(pane||large){
-        int i=current();bool one=browser.valid(i);
-        Str name=one?browser.at(i).name:browser.here.title();
-        bool dir=!one?!browser.here.archive:browser.at(i).folder;
+        int i=current();bool multiple=!large&&browser.selected.size()>1;bool one=browser.valid(i)&&!multiple;
+        Str name=one?browser.at(i).name:multiple?to_wstring(browser.selected.size())+L" 項目を選択":browser.here.title();
+        bool dir=!one?multiple||!browser.here.archive:browser.at(i).folder;
         int left=split+d(22),right=width-d(22),center=(split+width)/2;
         bool content=hasText||!pictureData.pixels.empty();
         label(dc,{left,d(68),width-d(76),d(103)},content?name:L"プレビュー",c.ink,bold);
@@ -202,7 +202,7 @@ void paint(HDC dc){
         }else{
             fileIcon(dc,center-d(39),d(121),d(78),name,dir);
             label(dc,{left,d(209),right,d(236)},name,c.ink,title,DT_CENTER);
-            label(dc,{left,d(236),right,d(261)},one?browser.at(i).type():to_wstring(browser.rows.size())+L" 項目",c.sub,normal,DT_CENTER);
+            label(dc,{left,d(236),right,d(261)},one?browser.at(i).type():multiple?browser.here.title():to_wstring(browser.rows.size())+L" 項目",c.sub,normal,DT_CENTER);
             int y=d(283);
             auto detail=[&](Wide key,Str value){
                 fill(dc,{left,y,right,y+1},c.line);
@@ -211,8 +211,17 @@ void paint(HDC dc){
             };
             if(one&&!dir)detail(L"サイズ",sizeText(browser.at(i).size));
             if(one&&browser.at(i).modified)detail(L"更新日時",dateText(browser.at(i).modified));
-            if(!one)detail(L"フォルダー",to_wstring(std::count_if(browser.rows.begin(),browser.rows.end(),[](auto&r){return r.folder;})));
-            detail(L"選択中",to_wstring(browser.selected.size())+L" 項目");
+            if(multiple){
+                size_t shown=0;
+                for(auto&key:browser.selected){
+                    if(shown==4||y+d(62)>bottom)break;
+                    detail(to_wstring(++shown).c_str(),base(key));
+                }
+                if(shown<browser.selected.size())detail(L"その他",to_wstring(browser.selected.size()-shown)+L" 項目");
+            }else if(!one){
+                auto folders=std::count_if(browser.rows.begin(),browser.rows.end(),[](auto&r){return r.folder;});
+                detail(L"フォルダー",to_wstring(folders));detail(L"ファイル",to_wstring(browser.rows.size()-folders));
+            }
             RECT msg={left,y+d(12),right,bottom-d(12)};
             auto old=SelectObject(dc,small);SetTextColor(dc,c.sub);SetBkMode(dc,TRANSPARENT);DrawText(dc,description.c_str(),-1,&msg,DT_WORDBREAK|DT_NOPREFIX);SelectObject(dc,old);
         }
@@ -234,7 +243,7 @@ void clearPreview(){
 }
 void preview(){
     int i=current();
-    if(!browser.valid(i)||(!pane&&!large)||browser.at(i).folder){clearPreview();layout();return;}
+    if(!browser.valid(i)||(!pane&&!large)||browser.at(i).folder||(!large&&browser.selected.size()>1)){clearPreview();layout();return;}
     auto&row=browser.at(i);auto key=browser.path(row);
     if(key==previewKey){layout();return;}
     clearPreview();previewKey=key;
@@ -242,7 +251,18 @@ void preview(){
         auto file=browser.here.archive?browser.here.path:key;
         Str member=browser.here.archive?key:L"";
         description=L"読み込み中…";
-        loading.start([file,member](Result&r){inspect(&r,file.c_str(),member.empty()?nullptr:member.c_str());});pulse();
+        loading.start([file,member,image=picture(key)](Result&r){
+            inspect(&r,file.c_str(),member.empty()?nullptr:member.c_str());
+            if(!r.error&&image){
+                auto hr=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
+                if(SUCCEEDED(hr)){
+                    auto decoded=std::make_shared<Picture>();
+                    if(decoded->decode(r.bytes))r.image=std::move(decoded);
+                    CoUninitialize();
+                }
+                std::vector<unsigned char>().swap(r.bytes);
+            }
+        });pulse();
     }
     layout();
 }
@@ -280,7 +300,7 @@ void navigate(Location to,bool remember,bool refresh){
     bool reuse=!refresh&&to.archive&&browser.here.archive&&browser.here.path==to.path&&!reading.running()&&!browser.all.empty();
     resetRows();browser.here=to;
     if(reuse){browser.branch();notice.clear();renderRows();return;}
-    browser.all={};browser.selected.clear();notice=L"読み込み中…";layout();
+    browser.all=Rows{};browser.rows=Rows{};browser.selected.clear();notice=L"読み込み中…";layout();
     reading.start([to](Result&r){scan(&r,to.path.c_str(),to.archive);});pulse();
 }
 void view(int i,bool full){
@@ -331,7 +351,7 @@ void poll(){
         description=r.text;
         if(!r.error){
             if(picture(previewKey)){
-                if(!pictureData.decode(r.bytes))description=L"この画像を表示できません。";
+                if(r.image)pictureData=std::move(*r.image);else description=L"この画像を表示できません。";
             }else{
                 Str s=decodeText(r.bytes);
                 if(!s.empty()){hasText=true;SetWindowText(editor,s.c_str());}
@@ -376,6 +396,7 @@ void popup(int id,POINT pt={}){
         if(local){entry(s,Pack,L"圧縮…");entry(s,AddSelected,L"圧縮リストに追加",false,!b.selected.empty());}
         entry(s,Preview,L"プレビュー",pane);
     }else if(id==Places){
+        entry(m,0,b.here.full(),false,false);AppendMenu(m,MF_SEPARATOR,0,nullptr);
         int n=0;for(Wide s:{L"ダウンロード",L"デスクトップ",L"ドキュメント",L"ピクチャ",L"ホーム"}){
             entry(m,Place+n,s,locations[n]==b.here.path,!locations[n].empty());++n;}
         entry(m,PickLocation,L"別の場所を開く…");entry(m,ShowFolder,L"エクスプローラーで表示");entry(m,Refresh,L"更新\tF5");
@@ -386,7 +407,11 @@ void popup(int id,POINT pt={}){
             AppendMenu(m,MF_SEPARATOR,0,nullptr);
             entry(m,CompressAll,L"リストを圧縮…  ("+to_wstring(b.basket.size())+L")");
             auto s=sub(m,L"リストから外す");
-            for(size_t i=0;i<b.basket.size()&&i<1000;++i)entry(s,Basket+int(i),b.basket[i]);
+            HMENU page=s;
+            for(size_t i=0;i<b.basket.size();++i){
+                if(b.basket.size()>50&&i%50==0)page=sub(s,(to_wstring(i+1)+L" – "+to_wstring(min(i+50,b.basket.size()))).c_str());
+                entry(page,Basket+int(i),b.basket[i]);
+            }
             entry(m,ClearAll,L"リストを空にする");
         }
     }else{
@@ -408,7 +433,7 @@ void action(int id){
     if(id>=Basket){if(size_t(id-Basket)<b.basket.size())b.basket.erase(b.basket.begin()+id-Basket);repaint();return;}
     if(id>=History){if(size_t(id-History)<history.size()){auto s=history[id-History];reveal(PathIsDirectoryW(s.c_str())?s:parent(s));}return;}
     if(id>=Mode){theme=id-Mode;save(L"Theme",theme);themeChanged();return;}
-    if(id>=Place){navigate({locations[id-Place]});return;}
+    if(id>=Place){if(size_t(id-Place)<locations.size())navigate({locations[id-Place]});return;}
     switch(id){
     case More:case Places:case Add:popup(id);break;
     case Menu:case Candidate:case Defaults:{
@@ -473,7 +498,7 @@ void createControls(){
     auto btn=[&](int id,Wide label){make(id,L"BUTTON",label,BS_OWNERDRAW|BS_NOTIFY);};
     int id=Back;for(Wide s:{L"戻る",L"進む",L"上の階層",L"場所を選択",L"圧縮リストに追加",L"圧縮",L"展開",L"アイコン表示",L"一覧表示"})btn(id++,s);
     search=make(Search,L"EDIT",L"",ES_AUTOHSCROLL);
-    SendMessage(search,EM_SETCUEBANNER,TRUE,(LPARAM)L"検索");
+    SendMessage(search,EM_SETLIMITTEXT,4096,0);
     btn(Clear,L"検索を解除");btn(Preview,L"プレビュー");btn(More,L"その他");
     id=Name;for(Wide s:{L"名前",L"更新日時",L"種類",L"サイズ"})btn(id++,s);
     list=make(Files,WC_LISTVIEW,L"",LVS_REPORT|LVS_NOCOLUMNHEADER|LVS_SHOWSELALWAYS|LVS_OWNERDATA|LVS_SHAREIMAGELISTS|LVS_AUTOARRANGE);
@@ -488,6 +513,10 @@ void createControls(){
 
 LRESULT CALLBACK track(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR){
     int id=GetDlgCtrlID(h);
+    if(h==search&&(msg==WM_PAINT||msg==WM_PRINTCLIENT)&&GetWindowTextLength(h)==0&&GetFocus()!=h){
+        auto result=DefSubclassProc(h,msg,w,l);HDC dc=msg==WM_PAINT?GetDC(h):(HDC)w;RECT r;GetClientRect(h,&r);
+        label(dc,r,L"検索",colors.sub,small);if(msg==WM_PAINT)ReleaseDC(h,dc);return result;
+    }
     if(h==list&&marquee.handle(msg,w,l))return 0;
     if(h==list&&msg==WM_PAINT&&marquee.moved){auto result=DefSubclassProc(h,msg,w,l);marquee.outline();return result;}
     if(id==Separator){
@@ -596,7 +625,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         if(LOWORD(w)==Search){
             if(HIWORD(w)==EN_CHANGE&&!syncing){
                 query=textOf(search);browser.filter(query);display(true);
-            }else repaint();
+            }else {InvalidateRect(search,nullptr,TRUE);repaint();}
         }else if(HIWORD(w)==BN_CLICKED)action(LOWORD(w));return 0;
     case WM_NOTIFY:return notify((NMHDR*)l);
     case WM_CONTEXTMENU:

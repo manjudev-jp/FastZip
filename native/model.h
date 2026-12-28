@@ -49,7 +49,9 @@ struct Row{
     }
 };
 using Rows=std::vector<Row>;
+struct Picture;
 struct Result{
+    std::shared_ptr<Picture> image;
     Rows rows;
     std::vector<unsigned char> bytes;
     Str text;
