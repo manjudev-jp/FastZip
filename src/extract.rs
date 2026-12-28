@@ -1,6 +1,6 @@
 use super::*;
 use crossbeam_channel::{Receiver, bounded};
-use flate2::read::MultiGzDecoder;
+use flate2::bufread::MultiGzDecoder;
 use sevenz_rust2::{Archive, ArchiveReader, BlockDecoder, EntryDecision, Password};
 use std::sync::Arc;
 use std::{
@@ -261,7 +261,7 @@ pub fn preview(input: &Path, member: Option<&str>, cancel: &AtomicBool) -> Resul
     }
     bail!("圧縮ファイル内に項目が見つかりません")
 }
-// LZMA2 property 24 represents a 16 MiB dictionary. Keep solid blocks,
+// COPY needs no dictionary. LZMA2 property 24 represents a 16 MiB dictionary. Keep solid blocks,
 // filter chains and larger dictionaries on the original serial path.
 fn independent_blocks(archive: &Archive) -> bool {
     if archive.is_solid || archive.blocks.len() < 2 {
@@ -271,7 +271,8 @@ fn independent_blocks(archive: &Archive) -> bool {
         let [coder] = block.coders.as_slice() else {
             return false;
         };
-        coder.encoder_method_id() == [0x21] && matches!(coder.properties(), [0..=24])
+        (coder.encoder_method_id() == [0x21] && matches!(coder.properties(), [0..=24]))
+            || (coder.encoder_method_id() == [0] && coder.properties().is_empty())
     });
     simple
         && archive.files.iter().enumerate().all(|(i, f)| {
@@ -571,7 +572,7 @@ impl Target<'_, '_> {
         let packed = file.metadata()?.len();
         let cached = if (64..=4096).contains(&files)
             && self.selected.is_none()
-            && packed <= 32 << 20
+            && packed <= 20 << 20
             && self.tracker.total < files * (256 << 10)
         {
             use std::io::Seek;
@@ -603,7 +604,7 @@ impl Target<'_, '_> {
                 .and_then(|dt| time::PrimitiveDateTime::try_from(dt).ok())
                 .map(|t| t.assume_utc().into());
             // Small members already use the in-memory write queue in entry().
-            if cached.is_some() || (files > 1 && self.tracker.total >= files * (256 << 10)) {
+            if cached.is_some() || (files > 1 && self.tracker.total >= files * (64 << 10)) {
                 self.tracker.bytes = self.written.load(Ordering::Relaxed);
                 if let Some(path) = self.destination(&name, entry.is_dir(), entry.size())? {
                     let item = Pending {
@@ -793,7 +794,7 @@ pub(super) fn unpack(
     let cancel = tracker.cancel;
     std::thread::scope(|scope| -> Result<()> {
         let workers = parallel::workers(10);
-        let (tx, rx) = bounded(workers * 2);
+        let (tx, rx) = bounded(workers);
         let (done, waiting) = bounded::<()>(0);
         let mut handles = Vec::new();
         let mut enqueue = |mut item| {
