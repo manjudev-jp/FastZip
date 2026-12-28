@@ -2,24 +2,6 @@
   "productName": "FastZip",
   "version": "1.1.0",
   "identifier": "jp.fastzip.desktop",
-  "build": { "frontendDist": "ui" },
-  "app": {
-    "withGlobalTauri": true,
-    "windows": [
-      {
-        "title": "FastZip",
-        "width": 1040, "height": 700,
-        "minWidth": 760, "minHeight": 558,
-        "center": true
-      }
-    ],
-    "security": {
-      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'",
-      "capabilities": [
-        { "identifier": "main", "windows": ["main"], "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"] }
-      ]
-    }
-  },
   "bundle": {
     "active": true,
     "targets": ["nsis"],
@@ -27,7 +9,7 @@
     "homepage": "https://github.com/manjudev-jp/FastZip",
     "icon": ["icons/icon.ico"],
     "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "webviewInstallMode": { "type": "skip" },
       "nsis": {
         "installerHooks": "scripts/installer-hooks.nsh",
         "installMode": "currentUser",
