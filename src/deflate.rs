@@ -20,8 +20,8 @@ const END: [u8; 2] = [3, 0];
 
 #[derive(Default)]
 struct Piece {
-    input: Vec<u8>,
-    encoded: Arc<Encoded>,
+    input: Arc<Vec<u8>>,
+    encoded: Encoded,
 }
 
 #[derive(Default)]
@@ -50,29 +50,17 @@ impl Pool {
             let rx = rx.clone();
             pool.workers.push(thread::Builder::new().spawn(move || {
                 let mut encoder = DeflateEncoder::new(Vec::new(), Compression::new(level));
-                let mut previous = Piece::default();
                 while let Ok(Task(mut piece, reply)) = rx.recv() {
                     let result = (|| {
-                        // Blocks are byte-aligned and never depend on the preceding dictionary.
-                        // Retain just the most recent block in each worker.
-                        if previous.input == piece.input {
-                            piece.encoded = previous.encoded.clone();
-                            piece.input.clear();
-                            return Ok(piece);
-                        }
-                        let mut encoded = Arc::try_unwrap(piece.encoded).unwrap_or_default();
+                        let encoded = &mut piece.encoded;
                         encoded.crc = Crc::new();
                         encoded.crc.update(&piece.input);
                         encoded.compressed.clear();
                         // reset finishes the previous stream in its discarded scratch buffer.
-                        encoder.reset(encoded.compressed)?;
+                        encoder.reset(std::mem::take(&mut encoded.compressed))?;
                         encoder.write_all(&piece.input)?;
                         encoder.flush()?;
                         encoded.compressed = std::mem::take(encoder.get_mut());
-                        piece.encoded = Arc::new(encoded);
-                        previous.encoded = piece.encoded.clone();
-                        std::mem::swap(&mut previous.input, &mut piece.input);
-                        piece.input.clear();
                         Ok(piece)
                     })();
                     let _ = reply.send(result);
@@ -115,7 +103,8 @@ impl<'a> Engine<'a> {
 pub(crate) struct Blocks<'a, W: Write> {
     out: W,
     pool: &'a Pool,
-    pending: VecDeque<Receiver<Reply>>,
+    pending: VecDeque<(Receiver<Reply>, usize)>,
+    last: Option<Arc<Vec<u8>>>,
     current: Piece,
     crc: Crc,
     cancel: &'a AtomicBool,
@@ -127,29 +116,38 @@ impl<'a, W: Write> Blocks<'a, W> {
             out,
             pool,
             pending: VecDeque::new(),
+            last: None,
             current: pool.recycled.borrow_mut().pop().unwrap_or_default(),
             crc: Crc::new(),
             cancel: engine.cancel,
         })
     }
     fn collect(&mut self) -> io::Result<Piece> {
-        let piece = self
-            .pending
-            .pop_front()
-            .unwrap()
-            .recv()
-            .map_err(io::Error::other)??;
-        if self.cancel.load(Ordering::Relaxed) {
-            return Err(io::Error::other("圧縮を中止しました"));
+        let (reply, copies) = self.pending.pop_front().unwrap();
+        let mut piece = reply.recv().map_err(io::Error::other)??;
+        for _ in 0..copies {
+            if self.cancel.load(Ordering::Relaxed) {
+                return Err(io::Error::other("圧縮を中止しました"));
+            }
+            self.out.write_all(&piece.encoded.compressed)?;
+            self.crc.combine(&piece.encoded.crc);
         }
-        self.out.write_all(&piece.encoded.compressed)?;
-        self.crc.combine(&piece.encoded.crc);
+        Arc::make_mut(&mut piece.input).clear();
         Ok(piece)
     }
     fn submit(&mut self) -> io::Result<()> {
         if self.current.input.is_empty() {
             return Ok(());
         }
+        // Each block begins with an empty dictionary and ends byte-aligned.
+        // Compare directly against the last queued input, even if a different
+        // worker is still compressing it. Only the repeat count grows.
+        if self.last.as_ref() == Some(&self.current.input) {
+            self.pending.back_mut().unwrap().1 += 1;
+            Arc::make_mut(&mut self.current.input).clear();
+            return Ok(());
+        }
+        self.last = Some(self.current.input.clone());
         let (tx, rx) = bounded(1);
         self.pool
             .tx
@@ -157,7 +155,7 @@ impl<'a, W: Write> Blocks<'a, W> {
             .unwrap()
             .send(Task(std::mem::take(&mut self.current), tx))
             .map_err(|_| io::Error::other("並列圧縮を中断しました"))?;
-        self.pending.push_back(rx);
+        self.pending.push_back((rx, 1));
         if self.pending.len() > self.pool.workers.len() {
             self.current = self.collect()?;
         } else if let Some(piece) = self.pool.recycled.borrow_mut().pop() {
@@ -188,7 +186,7 @@ impl<W: Write> Write for Blocks<'_, W> {
     fn write(&mut self, mut bytes: &[u8]) -> io::Result<usize> {
         let n = bytes.len();
         while !bytes.is_empty() {
-            let input = &mut self.current.input;
+            let input = Arc::make_mut(&mut self.current.input);
             if input.is_empty() {
                 input.reserve(CHUNK);
             }
@@ -203,6 +201,7 @@ impl<W: Write> Write for Blocks<'_, W> {
     }
     fn flush(&mut self) -> io::Result<()> {
         self.submit()?;
+        self.last = None;
         while !self.pending.is_empty() {
             let piece = self.collect()?;
             self.pool.recycled.borrow_mut().push(piece);
@@ -227,7 +226,7 @@ pub(crate) fn zip_member<W: Write + Seek>(
     // Read straight into the worker's buffer, including a final EOF check.
     let mut size = 0u32;
     loop {
-        let input = &mut blocks.current.input;
+        let input = Arc::make_mut(&mut blocks.current.input);
         input.reserve(CHUNK + 1);
         let n = src.by_ref().take(CHUNK as u64).read_to_end(input)?;
         size = size
