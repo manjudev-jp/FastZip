@@ -18,7 +18,8 @@ if ($LASTEXITCODE -ne 0 -or (Get-FileHash $exe.FullName).Hash -ne $originalHash)
 }
 # Keep the portable app self-contained. The design demo and gallery live in the repo.
 $readme=Get-Content README.md -Raw
-$docs="https://github.com/manjudev-jp/FastZip/blob/v$version"
+$revision = if ($Tag) { $Tag } elseif ($env:GITHUB_SHA) { $env:GITHUB_SHA } else { 'main' }
+$docs="https://github.com/manjudev-jp/FastZip/blob/$revision"
 foreach ($match in [regex]::Matches($readme, '\((docs/screenshots/[^)]+)\)')) {
     $image=$match.Groups[1].Value
     if (!(Test-Path -LiteralPath $image -PathType Leaf)) { throw "Missing screenshot $image" }
