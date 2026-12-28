@@ -50,6 +50,18 @@ INT_PTR CALLBACK options(HWND h,UINT msg,WPARAM w,LPARAM l){
         t=(Task*)l;SetWindowLongPtr(h,DWLP_USER,l);
         bool pack=t->format!=0;
         tint(h);
+        for(int id:{211,212,213,214})SetWindowTheme(GetDlgItem(h,id),L"",L"");
+        for(int id:{203,205,208,210})SetWindowTheme(GetDlgItem(h,id),dark?L"DarkMode_Explorer":L"Explorer",nullptr);
+        for(int id:{IDOK,IDCANCEL,206})SendDlgItemMessage(h,id,BM_SETSTYLE,BS_OWNERDRAW,TRUE);
+        if(!pack){
+            RECT bounds;GetWindowRect(h,&bounds);
+            int shorten=d(t->members.empty()?52:18);
+            for(int id:{212,213,214,IDOK,IDCANCEL}){
+                HWND ctrl=GetDlgItem(h,id);RECT box;GetWindowRect(ctrl,&box);MapWindowPoints(nullptr,h,(POINT*)&box,2);
+                SetWindowPos(ctrl,nullptr,box.left,box.top-shorten,0,0,SWP_NOSIZE|SWP_NOZORDER);
+            }
+            SetWindowPos(h,nullptr,0,0,bounds.right-bounds.left,bounds.bottom-bounds.top-shorten,SWP_NOMOVE|SWP_NOZORDER);
+        }
         SetWindowText(h,pack?L"圧縮":L"展開");
         Str info=t->files.size()>1?to_wstring(t->files.size())+L" 項目":base(t->files[0]);
         if(!t->members.empty())info+=L"   /   選択した "+to_wstring(t->members.size())+L" 項目";
@@ -83,7 +95,13 @@ INT_PTR CALLBACK options(HWND h,UINT msg,WPARAM w,LPARAM l){
             EndDialog(h,IDOK);return TRUE;
         }
     }
-    if(dark&&(msg==WM_CTLCOLORDLG||msg==WM_CTLCOLORSTATIC||msg==WM_CTLCOLOREDIT)){
+    if(msg==WM_DRAWITEM){
+        auto&it=*(DRAWITEMSTRUCT*)l;auto r=it.rcItem;
+        fill(it.hDC,r,colors.paper);bool primary=it.CtlID==IDOK;
+        rounded(it.hDC,r,primary?colors.ink:(it.itemState&ODS_SELECTED)?colors.hover:colors.field,8,(it.itemState&ODS_FOCUS)?colors.blue:colors.line);
+        label(it.hDC,r,textOf(it.hwndItem),primary?colors.paper:colors.ink,bold,DT_CENTER);return TRUE;
+    }
+    if(msg==WM_CTLCOLORDLG||msg==WM_CTLCOLORSTATIC||msg==WM_CTLCOLOREDIT||msg==WM_CTLCOLORBTN){
         SetTextColor((HDC)w,colors.ink);SetBkColor((HDC)w,colors.paper);return (INT_PTR)paper;
     }
     return FALSE;
