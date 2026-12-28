@@ -439,7 +439,16 @@ fn stream_large(input: &mut impl Read, out: &mut File) -> Result<()> {
         let result = (|| -> Result<()> {
             loop {
                 let mut buf = free.recv().context("書き込みが中断されました")?;
-                let n = input.read(&mut buf)?;
+                // Some decoders yield only a few KiB at a time. Batch short reads
+                // before crossing the channel and issuing a filesystem write.
+                let mut n = 0;
+                while n < buf.len() {
+                    let read = input.read(&mut buf[n..])?;
+                    if read == 0 {
+                        break;
+                    }
+                    n += read;
+                }
                 if n == 0 {
                     return Ok(());
                 }
@@ -916,6 +925,27 @@ mod tests {
     }
 
     #[test]
+    fn short_reads_keep_the_last_partial_buffer() -> Result<()> {
+        struct Short<R>(R);
+        impl<R: Read> Read for Short<R> {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                let n = buf.len().min(4093);
+                self.0.read(&mut buf[..n])
+            }
+        }
+        let data = (0..(1 << 20) + 33)
+            .map(|i| (i % 251) as u8)
+            .collect::<Vec<_>>();
+        let mut file = tempfile::tempfile()?;
+        stream_large(&mut Short(data.as_slice()), &mut file)?;
+        std::io::Seek::rewind(&mut file)?;
+        let mut actual = Vec::new();
+        file.read_to_end(&mut actual)?;
+        assert_eq!(actual, data);
+        Ok(())
+    }
+
+    #[test]
     fn windows_names() {
         for bad in [
             "../a",
@@ -928,6 +958,9 @@ mod tests {
             "x/CON.txt",
             "aux .txt",
             "COM¹.exe",
+            "lpt².txt",
+            "coNouT$.txt",
+            "com0",
             "foo. ",
             "x\0txt",
         ] {
