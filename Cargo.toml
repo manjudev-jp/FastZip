@@ -9,34 +9,29 @@ name = "FastZip"
 path = "src/main.rs"
 
 [build-dependencies]
-tauri-build = { version = "2.7", features = [] }
+cc = "1"
+tauri-winres = "0.3"
 
 [dependencies]
 anyhow = "1"
 crossbeam-channel = "0.5"
 encoding_rs = "0.8"
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
-rfd = { version = "0.18", default-features = false }
 serde = { version = "1", features = ["derive"] }
 sevenz-rust2 = { version = "0.30", default-features = false, features = ["compress", "deflate", "bzip2", "ppmd"] }
 tar = { version = "0.4.47", default-features = false }
-tauri = { version = "2.12", features = ["custom-protocol"] }
 tempfile = "3"
 time = "0.3"
 walkdir = "2"
 winreg = "0.56"
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs", "deflate64", "time"] }
 
-[target.'cfg(windows)'.dependencies]
-webview2-com = "0.39"
-windows-core = "0.62"
-
 [profile.release]
 strip = true
 lto = "thin"
 codegen-units = 1
 
-# Optimize the desktop framework for size, keep codec hot paths at level 3.
+# Optimize the support libraries for size, keep codec hot paths at level 3.
 [profile.release.package."*"]
 opt-level = "s"
 

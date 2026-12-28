@@ -1,268 +1,189 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-
 mod explorer;
 mod shell;
-use fastzip::{Entry, Job, Outcome};
-use serde::Serialize;
+
+use fastzip::{Format, Job};
 use std::{
+    ffi::{OsString, c_void},
+    os::windows::ffi::{OsStrExt, OsStringExt},
     path::PathBuf,
     sync::atomic::{AtomicBool, Ordering},
 };
-use tauri::{AppHandle, Emitter, Manager, State, Window};
 
-#[derive(Default)]
-struct Worker {
-    busy: AtomicBool,
-    cancel: AtomicBool,
-    scan: std::sync::Mutex<Option<std::sync::Arc<AtomicBool>>>,
-    preview: std::sync::Mutex<Option<std::sync::Arc<AtomicBool>>>,
+type Wide = *const u16;
+type Context = *mut c_void;
+#[repr(C)]
+struct Request {
+    inputs: *const Wide,
+    count: usize,
+    selected: *const Wide,
+    selections: usize,
+    directory: Wide,
+    name: Wide,
+    format: u32,
+    level: u32,
 }
 
-#[tauri::command]
-fn launch() -> (String, Vec<PathBuf>) {
-    let mut args = std::env::args_os().skip(1).peekable();
-    let action = match args.peek().and_then(|s| s.to_str()) {
-        Some("--extract") => "extract",
-        Some("--pack") => "pack",
-        Some("--extract-to") => "extract-to",
-        Some("--zip") => "zip",
-        Some("--open") => "open",
-        _ => "auto",
+// native/bridge.h. Arguments live for one synchronous call on the worker thread.
+// Callbacks copy borrowed data immediately. Neither side releases the other's buffers.
+unsafe extern "C" {
+    fn desktop();
+    fn item(ctx: Context, name: Wide, dir: bool, size: u64, modified: u64);
+    fn data(ctx: Context, buf: *const u8, len: usize);
+    fn message(ctx: Context, s: Wide, error: bool);
+    fn progress(ctx: Context, s: Wide, bytes: u64, total: u64, items: usize);
+}
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain([0]).collect()
+}
+unsafe fn read(ptr: Wide) -> OsString {
+    let mut n = 0;
+    unsafe {
+        while *ptr.add(n) != 0 {
+            n += 1;
+        }
+        OsString::from_wide(std::slice::from_raw_parts(ptr, n))
+    }
+}
+fn report(ctx: Context, result: Result<(), String>) {
+    if let Err(e) = result {
+        unsafe { message(ctx, wide(&e).as_ptr(), true) }
+    }
+}
+
+// A single worker per lane. A cancelled request drains before the next starts.
+static FLAGS: [AtomicBool; 3] = [const { AtomicBool::new(false) }; 3];
+#[unsafe(no_mangle)]
+extern "C" fn interrupt(lane: usize, stop: bool) {
+    FLAGS[lane].store(stop, Ordering::Relaxed);
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn scan(ctx: Context, path: Wide, archive: bool) {
+    let path = PathBuf::from(unsafe { read(path) });
+    let cancel = &FLAGS[0];
+    if archive {
+        report(
+            ctx,
+            fastzip::contents(&path, cancel)
+                .map(|entries| {
+                    for entry in entries {
+                        if cancel.load(Ordering::Relaxed) {
+                            break;
+                        }
+                        unsafe {
+                            item(
+                                ctx,
+                                wide(&entry.path).as_ptr(),
+                                entry.directory,
+                                entry.size,
+                                0,
+                            )
+                        }
+                    }
+                })
+                .map_err(|e| format!("圧縮ファイルを開けませんでした。{e:#}")),
+        );
+    } else {
+        report(
+            ctx,
+            explorer::read_folder(path).map(|folder| {
+                for entry in folder.items {
+                    if cancel.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    unsafe {
+                        item(
+                            ctx,
+                            wide(&entry.name).as_ptr(),
+                            entry.directory,
+                            entry.size,
+                            entry.modified.unwrap_or(0),
+                        )
+                    }
+                }
+                if folder.skipped > 0 {
+                    unsafe {
+                        message(
+                            ctx,
+                            wide(&format!("{} 件を読み取れませんでした", folder.skipped)).as_ptr(),
+                            false,
+                        )
+                    }
+                }
+            }),
+        );
+    }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn inspect(ctx: Context, path: Wide, member: Wide) {
+    let path = PathBuf::from(unsafe { read(path) });
+    let member =
+        (!member.is_null()).then(|| unsafe { read(member) }.to_string_lossy().into_owned());
+    report(
+        ctx,
+        fastzip::preview(&path, member.as_deref(), &FLAGS[1])
+            .map(|bytes| unsafe { data(ctx, bytes.as_ptr(), bytes.len()) })
+            .map_err(|e| format!("{e:#}")),
+    );
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn execute(ctx: Context, r: &Request) {
+    let inputs = (0..r.count)
+        .map(|i| PathBuf::from(unsafe { read(*r.inputs.add(i)) }))
+        .collect();
+    let selected: Vec<String> = (0..r.selections)
+        .map(|i| {
+            unsafe { read(*r.selected.add(i)) }
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    let job = Job {
+        inputs,
+        directory: PathBuf::from(unsafe { read(r.directory) }),
+        name: unsafe { read(r.name) }.to_string_lossy().into_owned(),
+        format: match r.format {
+            1 => Some(Format::Zip),
+            2 => Some(Format::Seven),
+            3 => Some(Format::TarGz),
+            _ => None,
+        },
+        level: r.level,
     };
-    if action != "auto" {
-        args.next();
-    }
-    (action.to_owned(), args.map(PathBuf::from).collect())
-}
-
-#[tauri::command]
-fn stop_scan(worker: State<Worker>) {
-    if let Some(flag) = worker.scan.lock().unwrap().take() {
-        flag.store(true, Ordering::Relaxed);
-    }
-}
-
-#[tauri::command]
-async fn browse(path: PathBuf, worker: State<'_, Worker>) -> Result<Vec<Entry>, String> {
-    let flag = std::sync::Arc::new(AtomicBool::new(false));
-    if let Some(old) = worker.scan.lock().unwrap().replace(flag.clone()) {
-        old.store(true, Ordering::Relaxed);
-    }
-    tauri::async_runtime::spawn_blocking(move || {
-        fastzip::contents(&path, &flag)
-            .map_err(|e| format!("圧縮ファイルを開けませんでした。{e:#}"))
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-#[derive(Serialize)]
-struct Item {
-    path: PathBuf,
-    directory: bool,
-    size: u64,
-}
-
-#[tauri::command]
-fn stop_preview(worker: State<Worker>) {
-    if let Some(flag) = worker.preview.lock().unwrap().take() {
-        flag.store(true, Ordering::Relaxed);
-    }
-}
-
-#[tauri::command]
-async fn preview(
-    path: PathBuf,
-    member: Option<String>,
-    worker: State<'_, Worker>,
-) -> Result<tauri::ipc::Response, String> {
-    let flag = std::sync::Arc::new(AtomicBool::new(false));
-    if let Some(old) = worker.preview.lock().unwrap().replace(flag.clone()) {
-        old.store(true, Ordering::Relaxed);
-    }
-    tauri::async_runtime::spawn_blocking(move || {
-        fastzip::preview(&path, member.as_deref(), &flag)
-            .map(tauri::ipc::Response::new)
-            .map_err(|e| format!("プレビューできません。{e:#}"))
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-async fn inspect(paths: Vec<PathBuf>) -> Result<Vec<Item>, String> {
-    paths
-        .into_iter()
-        .map(|path| {
-            let meta = path
-                .metadata()
-                .map_err(|e| format!("{} を開けません。{e}", path.display()))?;
-            let path = std::path::absolute(path).map_err(|e| e.to_string())?;
-            Ok(Item {
-                path,
-                directory: meta.is_dir(),
-                size: meta.len(),
-            })
-        })
-        .collect()
-}
-
-#[tauri::command]
-async fn choose(window: Window, kind: String) -> Vec<PathBuf> {
-    let dialog = rfd::FileDialog::new().set_parent(&window);
-    match kind.as_str() {
-        "archive" => dialog
-            .set_title("展開する圧縮ファイルを選択")
-            .add_filter("圧縮ファイル", &["zip", "7z", "tar.gz", "tgz"])
-            .add_filter("すべてのファイル", &["*"])
-            .pick_file()
-            .into_iter()
-            .collect(),
-        "file" => dialog
-            .set_title("圧縮するファイルを追加")
-            .pick_files()
-            .unwrap_or_default(),
-        "folder" => dialog
-            .set_title("圧縮するフォルダーを追加")
-            .pick_folders()
-            .unwrap_or_default(),
-        "location" => dialog
-            .set_title("表示するフォルダーを選択")
-            .pick_folder()
-            .into_iter()
-            .collect(),
-        "destination" => dialog
-            .set_title("保存先を選択")
-            .pick_folder()
-            .into_iter()
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
-#[tauri::command]
-async fn process(
-    app: AppHandle,
-    job: Job,
-    selected: Option<Vec<String>>,
-) -> Result<Outcome, String> {
-    let worker = app.state::<Worker>();
-    if worker.busy.swap(true, Ordering::SeqCst) {
-        return Err("すでに処理中です".into());
-    }
-    worker.cancel.store(false, Ordering::SeqCst);
-    let handle = app.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        let worker = handle.state::<Worker>();
+    report(
+        ctx,
         job.run_selected(
-            &worker.cancel,
-            |p| {
-                let _ = handle.emit("progress", p);
-            },
-            selected.as_deref(),
+            &FLAGS[2],
+            |p| unsafe { progress(ctx, wide(p.name).as_ptr(), p.bytes, p.total, p.items) },
+            (!selected.is_empty()).then_some(selected.as_slice()),
         )
-        .map_err(|e| {
-            if worker.cancel.load(Ordering::SeqCst) {
-                "cancelled".into()
-            } else {
-                format!("{e:#}")
-            }
+        .map(|out| {
+            let path: Vec<_> = out.path.as_os_str().encode_wide().chain([0]).collect();
+            unsafe { message(ctx, path.as_ptr(), false) }
         })
-    })
-    .await;
-    worker.busy.store(false, Ordering::SeqCst);
-    result.map_err(|_| "処理を続行できませんでした".to_string())?
+        .map_err(|e| format!("{e:#}")),
+    );
 }
-
-#[tauri::command]
-fn close_after_success(window: Window, worker: State<Worker>) -> Result<(), String> {
-    if worker.busy.load(Ordering::SeqCst) {
-        return Err("処理中は閉じられません".into());
+#[unsafe(no_mangle)]
+extern "C" fn integrate(ctx: Context, change: i32, on: bool) -> i32 {
+    if change == 3 {
+        report(ctx, shell::default_apps());
+        return 0;
     }
-    window.close().map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-fn cancel(worker: State<Worker>) {
-    worker.cancel.store(true, Ordering::SeqCst);
-}
-
-#[tauri::command]
-fn set_theme(window: Window, mode: &str) -> Result<(), String> {
-    let theme = match mode {
-        "dark" => Some(tauri::Theme::Dark),
-        "light" => Some(tauri::Theme::Light),
+    let option = match change {
+        1 => Some("menu".into()),
+        2 => Some("candidate".into()),
         _ => None,
     };
-    window.set_theme(theme).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-fn open_folder(path: PathBuf) -> Result<(), String> {
-    if !path.is_absolute() || !path.is_dir() {
-        return Err("フォルダーが見つかりません".into());
-    }
-    let windows = std::env::var_os("SystemRoot").ok_or("Windows の場所を取得できません")?;
-    std::process::Command::new(PathBuf::from(windows).join("explorer.exe"))
-        .arg(path)
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    Ok(())
-}
-
-// A hint only. Older WebView2 versions can continue with their default policy.
-#[tauri::command]
-fn background_memory(webview: tauri::Webview, hidden: bool) {
-    #[cfg(windows)]
-    let _ = webview.with_webview(move |view| {
-        use webview2_com::Microsoft::Web::WebView2::Win32::{
-            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW as LOW,
-            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL as NORMAL, ICoreWebView2_19,
-        };
-        use windows_core::Interface;
-        // SAFETY: Tauri delivers the live controller on its owning UI thread.
-        // QueryInterface verifies support. No COM objects escape this callback.
-        unsafe {
-            if let Ok(core) = view.controller().CoreWebView2()
-                && let Ok(memory) = core.cast::<ICoreWebView2_19>()
-            {
-                let _ = memory.SetMemoryUsageTargetLevel(if hidden { LOW } else { NORMAL });
-            }
+    match shell::integration(option, Some(on)) {
+        Ok(s) => i32::from(s.menu) + 2 * i32::from(s.candidate),
+        Err(e) => {
+            report(ctx, Err(e));
+            -1
         }
-    });
+    }
 }
-
 fn main() {
     shell::migrate_menu();
-    tauri::Builder::default()
-        .manage(Worker::default())
-        .invoke_handler(tauri::generate_handler![
-            launch,
-            background_memory,
-            explorer::places,
-            explorer::folder,
-            browse,
-            preview,
-            stop_preview,
-            stop_scan,
-            shell::integration,
-            shell::default_apps,
-            inspect,
-            choose,
-            process,
-            cancel,
-            close_after_success,
-            set_theme,
-            open_folder
-        ])
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event
-                && window.state::<Worker>().busy.load(Ordering::SeqCst)
-            {
-                api.prevent_close();
-                let _ = window.emit("busy-close", ());
-            }
-        })
-        .run(tauri::generate_context!())
-        .expect("FastZip を起動できませんでした");
+    unsafe { desktop() }
 }

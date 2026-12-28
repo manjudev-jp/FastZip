@@ -171,11 +171,10 @@ fn candidate(hive: &RegKey, exe: &str, on: bool) -> io::Result<()> {
 
 #[derive(Serialize)]
 pub struct Settings {
-    menu: bool,
-    candidate: bool,
+    pub menu: bool,
+    pub candidate: bool,
 }
 
-#[tauri::command]
 pub fn integration(option: Option<String>, enabled: Option<bool>) -> Result<Settings, String> {
     let hive = RegKey::predef(HKEY_CURRENT_USER);
     let exe = env::current_exe().map_err(|e| e.to_string())?;
@@ -206,7 +205,6 @@ pub fn integration(option: Option<String>, enabled: Option<bool>) -> Result<Sett
     })
 }
 
-#[tauri::command]
 pub fn default_apps() -> Result<(), String> {
     let root = env::var_os("SystemRoot").ok_or("Windows が見つかりません")?;
     std::process::Command::new(PathBuf::from(root).join("explorer.exe"))

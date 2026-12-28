@@ -1,39 +1,23 @@
 use serde::Serialize;
 use std::{fs, path::PathBuf, time::UNIX_EPOCH};
-use tauri::{AppHandle, Manager};
 
 #[derive(Serialize)]
 pub struct LocalEntry {
-    name: String,
-    directory: bool,
-    size: u64,
-    modified: Option<u64>,
+    pub name: String,
+    pub directory: bool,
+    pub size: u64,
+    pub modified: Option<u64>,
 }
 
 #[derive(Serialize)]
 pub struct Folder {
-    path: PathBuf,
-    parent: Option<PathBuf>,
-    items: Vec<LocalEntry>,
-    skipped: usize,
+    pub path: PathBuf,
+    pub parent: Option<PathBuf>,
+    pub items: Vec<LocalEntry>,
+    pub skipped: usize,
 }
 
-#[tauri::command]
-pub fn places(app: AppHandle) -> Vec<(&'static str, PathBuf)> {
-    let p = app.path();
-    [
-        ("downloads", p.download_dir()),
-        ("desktop", p.desktop_dir()),
-        ("documents", p.document_dir()),
-        ("pictures", p.picture_dir()),
-        ("home", p.home_dir()),
-    ]
-    .into_iter()
-    .filter_map(|(key, result)| result.ok().map(|path| (key, path)))
-    .collect()
-}
-
-fn read_folder(path: PathBuf) -> Result<Folder, String> {
+pub fn read_folder(path: PathBuf) -> Result<Folder, String> {
     if !path.is_absolute() {
         return Err("フォルダーを選択してください".into());
     }
@@ -78,13 +62,6 @@ fn read_folder(path: PathBuf) -> Result<Folder, String> {
         items,
         skipped,
     })
-}
-
-#[tauri::command]
-pub async fn folder(path: PathBuf) -> Result<Folder, String> {
-    tauri::async_runtime::spawn_blocking(move || read_folder(path))
-        .await
-        .map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]
