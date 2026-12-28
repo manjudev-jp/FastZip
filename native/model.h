@@ -260,9 +260,48 @@ struct Browser {
         });
     }
     void filter(const Str &needle) {
+        if (needle.empty()) {
+            visible = order;
+            return;
+        }
+        // Fold the short query once, without allocating a second copy of every
+        // file name. Keep Windows matching for non-ASCII case pairs and UTF-16
+        // surrogate pairs, which cannot be folded independently.
+        auto lo = lower(needle);
+        auto hi = needle;
+        CharUpperBuffW(hi.data(), DWORD(hi.size()));
+        bool windows = false;
+        for (size_t i = 0; i < needle.size(); ++i) {
+            if ((needle[i] >= 128 && lo[i] != hi[i]) || (needle[i] >= 0xd800 && needle[i] <= 0xdfff))
+                windows = true;
+        }
+        const bool exact = lo == hi;
         visible.clear();
-        for (size_t i : order)
-            if (needle.empty() || StrStrIW(rows[i].name.c_str(), needle.c_str()))
+        for (size_t i : order) {
+            const auto &name = rows[i].name;
+            if (name.size() < needle.size())
+                continue;
+            bool match = false;
+            if (windows) {
+                match = StrStrIW(name.c_str(), needle.c_str()) != nullptr;
+            } else if (exact) {
+                match = name.find(needle) != Str::npos;
+            } else {
+                const size_t last = name.size() - needle.size();
+                for (size_t j = 0; j <= last; ++j) {
+                    if (name[j] != lo[0] && name[j] != hi[0])
+                        continue;
+                    size_t k = 1;
+                    while (k < lo.size() && (name[j + k] == lo[k] || name[j + k] == hi[k]))
+                        ++k;
+                    if (k == lo.size()) {
+                        match = true;
+                        break;
+                    }
+                }
+            }
+            if (match)
                 visible.push_back(i);
+        }
     }
 };

@@ -57,10 +57,16 @@ Invoke-Selection
 if([Desktop]::SendMessageW($lv,4146,[IntPtr]0,[IntPtr]0).ToInt32() -lt 2){throw 'Drag did not select multiple items'}
 Invoke-Action 17
 Invoke-Action 18
-$null=[Desktop]::SendMessageW($find,12,[IntPtr]0,"zip")
+$null=[Desktop]::SendMessageW($find,12,[IntPtr]0,"no-matches")
+Wait-Count 0
+$null=[Desktop]::SendMessageW($find,12,[IntPtr]0,"")
+Wait-Count 15
+$null=[Desktop]::SendMessageW($find,12,[IntPtr]0,"資料.ZiP")
 Wait-Count 1
 Invoke-Click $lv 70 14
 Wait-Count 9
+$null=[Desktop]::SendMessageW($find,12,[IntPtr]0,".TxT")
+Wait-Count 2
 $null=[Desktop]::SendMessageW($find,12,[IntPtr]0,"会議")
 Wait-Count 1
 Invoke-Click $lv 74 14

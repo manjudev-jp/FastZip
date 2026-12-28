@@ -450,8 +450,10 @@ void display(bool clearLocal = false) {
     hot = -1;
     if (clearLocal && !browser.here.archive)
         browser.selected.clear();
-    ListView_SetItemState(list, -1, 0, LVIS_SELECTED | LVIS_FOCUSED);
-    ListView_SetItemCount(list, int(browser.visible.size()));
+    if (ListView_GetSelectedCount(list)) {
+        ListView_SetItemState(list, -1, 0, LVIS_SELECTED | LVIS_FOCUSED);
+    }
+    ListView_SetItemCountEx(list, int(browser.visible.size()), LVSICF_NOSCROLL);
     if (!browser.selected.empty())
         for (int i = 0; browser.valid(i); ++i)
             if (browser.selected.count(browser.path(browser.at(i))))
