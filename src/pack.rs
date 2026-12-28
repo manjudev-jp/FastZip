@@ -113,8 +113,7 @@ fn deflate_level(level: u32) -> u32 {
 fn options(src: &Source, level: u32) -> SimpleFileOptions {
     let opts = SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
-        // Per-file compression already runs in parallel. Keep its original
-        // search depth for small ZIP members and the ZIP64 streaming path.
+        // Keep the requested search depth for the ZIP64 streaming path.
         .compression_level(Some(level.into()))
         .large_file(src.size >= 0xff00_0000);
     opts.last_modified_time(zip_time(src))
@@ -209,6 +208,7 @@ enum Prepared {
 }
 
 struct Encoded {
+    stored: bool,
     bytes: Vec<u8>,
     crc: flate2::Crc,
 }
@@ -227,14 +227,30 @@ impl Lane {
         {
             return Ok(Prepared::Zip(encoded.clone()));
         }
+        // Match the streaming ZIP path. Skip DEFLATE for already compressed
+        // members, but still calculate the CRC over the complete source.
+        let mut crc = flate2::Crc::new();
+        crc.update(&data);
+        if level != 9
+            && data.len() >= 128 << 10
+            && should_store(&mut io::Cursor::new(&data), data.len() as u64)?
+        {
+            return Ok(Prepared::Zip(std::sync::Arc::new(Encoded {
+                bytes: data,
+                crc,
+                stored: true,
+            })));
+        }
         let encoder = self.encoder.get_or_insert_with(|| {
-            flate2::write::DeflateEncoder::new(Vec::new(), Compression::new(level))
+            flate2::write::DeflateEncoder::new(Vec::new(), Compression::new(deflate_level(level)))
         });
         encoder.write_all(&data)?;
         let bytes = encoder.reset(Vec::new())?;
-        let mut crc = flate2::Crc::new();
-        crc.update(&data);
-        let encoded = std::sync::Arc::new(Encoded { bytes, crc });
+        let encoded = std::sync::Arc::new(Encoded {
+            bytes,
+            crc,
+            stored: false,
+        });
         if data.len() <= 1 << 20 {
             self.previous = Some((data, encoded.clone()));
         }
@@ -250,7 +266,7 @@ fn lzma(size: u64, level: u32) -> Lzma2Options {
         _ => (7, 16 << 20),
     };
     let mut opts = if size >= 32 << 20 && level != 9 && parallel::workers(4) > 1 {
-        Lzma2Options::from_level_mt(preset, parallel::workers(4) as u32, 16 << 20)
+        Lzma2Options::from_level_mt(preset, parallel::workers(4) as u32, 8 << 20)
     } else {
         Lzma2Options::from_level(preset)
     };
@@ -384,6 +400,7 @@ pub(super) fn create(job: &Job, format: Format, tracker: &mut Tracker) -> Result
                         &src.name,
                         zip_time(src),
                         &file.crc,
+                        file.stored,
                         u32::try_from(file.bytes.len())?,
                         file.bytes.as_slice(),
                     )?;

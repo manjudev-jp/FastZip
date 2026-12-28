@@ -247,6 +247,7 @@ pub(crate) fn zip_member<W: Write + Seek>(
         name,
         time,
         &crc,
+        false,
         compressed,
         Cancellable(data, engine.cancel),
     )
@@ -257,14 +258,16 @@ pub(crate) fn append_encoded<W: Write + Seek>(
     name: &str,
     time: zip::DateTime,
     crc: &Crc,
+    stored: bool,
     compressed: u32,
     data: impl Read,
 ) -> Result<()> {
     let size = crc.amount();
-    // APPNOTE 4.3.7, UTF-8 name, method 8, no descriptor or extra field.
+    // APPNOTE 4.3.7, UTF-8 name, method 0 or 8, no descriptor or extra field.
     let mut header = Vec::with_capacity(30 + name.len());
     header.extend_from_slice(b"PK\x03\x04");
-    for field in [20u16, 0x800, 8, time.timepart(), time.datepart()] {
+    let method = if stored { 0 } else { 8 };
+    for field in [20u16, 0x800, method, time.timepart(), time.datepart()] {
         header.extend_from_slice(&field.to_le_bytes());
     }
     for field in [crc.sum(), compressed, size] {

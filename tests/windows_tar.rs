@@ -22,8 +22,10 @@ fn large_entries_and_store_are_interoperable() -> anyhow::Result<()> {
         let b = dir.path().join("noise.bin");
         fs::write(&a, &text)?;
         fs::write(&b, &noise)?;
+        let c = dir.path().join("medium.bin");
+        fs::write(&c, &noise[..512 << 10])?;
         let mut job = Job {
-            inputs: vec![a, b],
+            inputs: vec![a, b, c],
             directory: dir.path().into(),
             name: "large".into(),
             format: Some(format),
@@ -37,6 +39,10 @@ fn large_entries_and_store_are_interoperable() -> anyhow::Result<()> {
                 zip::CompressionMethod::Deflated
             );
             assert_eq!(
+                archive.by_index_data(2)?.compression(),
+                zip::CompressionMethod::Stored
+            );
+            assert_eq!(
                 archive.by_index_data(1)?.compression(),
                 zip::CompressionMethod::Stored
             );
@@ -45,7 +51,11 @@ fn large_entries_and_store_are_interoperable() -> anyhow::Result<()> {
         job.inputs = vec![out.path.clone()];
         let result = job.run(&flag, |_| {})?;
         assert_eq!(result.bytes, out.bytes);
-        for (name, data) in [("large.txt", &text), ("noise.bin", &noise)] {
+        for (name, data) in [
+            ("large.txt", text.as_slice()),
+            ("noise.bin", noise.as_slice()),
+            ("medium.bin", &noise[..512 << 10]),
+        ] {
             assert!(fs::read(result.path.join(name))? == *data);
             let check = Command::new("tar.exe")
                 .arg("-xOf")
