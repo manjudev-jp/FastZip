@@ -1,9 +1,48 @@
 "use strict";
 function showContextMenu(menu,e){
+  if(!menu.classList.contains("cascade")){
+    menu.classList.add("cascade");
+    const group=document.createElement("div"),trigger=document.createElement("button");
+    group.id=menu.id+"Actions";group.hidden=true;
+    group.append(...menu.children);
+    const arrow=document.createElement("i");
+    icon(arrow,"right");
+    trigger.append("FastZip",arrow);
+    trigger.setAttribute("aria-controls",group.id);
+    trigger.setAttribute("aria-expanded","false");
+    menu.append(trigger,group);
+    function close(){
+      group.hidden=true;
+      trigger.setAttribute("aria-expanded","false");
+    }
+    function open(focus){
+      group.hidden=false;
+      trigger.setAttribute("aria-expanded","true");
+      const rect=menu.getBoundingClientRect();
+      group.style.left=(rect.right+group.offsetWidth+6>innerWidth?-group.offsetWidth+2:rect.width-2)+"px";
+      group.style.top=Math.min(0,innerHeight-rect.top-group.offsetHeight-6)+"px";
+      if(focus)group.querySelector("button:not([hidden]):enabled")?.focus();
+    }
+    trigger.onpointerenter=()=>open(false);
+    trigger.onclick=()=>open(true);
+    menu.onpointerleave=()=>{if(document.activeElement===trigger)close();};
+    menu.onbeforetoggle=close;
+    menu.onkeydown=event=>{
+      if(event.key==="ArrowLeft"||event.key==="Escape"&&!group.hidden){
+        event.preventDefault();close();trigger.focus();
+      }else if(["ArrowRight","ArrowDown","ArrowUp"].includes(event.key)){
+        event.preventDefault();
+        if(event.target===trigger)return open(true);
+        const buttons=[...group.querySelectorAll("button:not([hidden]):enabled")];
+        const offset=event.key==="ArrowUp"?-1:1;
+        buttons[(buttons.indexOf(event.target)+offset+buttons.length)%buttons.length]?.focus();
+      }
+    };
+  }
   menu.showPopover();
-  menu.style.left=Math.max(0,Math.min(e.clientX,innerWidth-menu.offsetWidth-6))+"px";
-  menu.style.top=Math.max(0,Math.min(e.clientY,innerHeight-menu.offsetHeight-6))+"px";
-  menu.querySelector("button").focus();
+  menu.style.left=Math.max(4,Math.min(e.clientX,innerWidth-menu.offsetWidth-6))+"px";
+  menu.style.top=Math.max(4,Math.min(e.clientY,innerHeight-menu.offsetHeight-6))+"px";
+  menu.firstElementChild.focus();
 }
 function createArchiveView(){
   const rows=$("archiveRows"), menu=$("entryMenu"), chosen=new Set();

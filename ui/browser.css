@@ -57,3 +57,8 @@ i[data-kind=table] {color:light-dark(#167147,#7fd8a4)}
 #list .can-open {cursor:pointer;color:var(--action)}
 #list .can-open:hover {text-decoration:underline}
 #done #viewResult {margin-top:12px;color:var(--action)}
+[popover].cascade {overflow:visible;width:166px;min-width:0}
+[popover].cascade>button:first-child {justify-content:space-between}
+.cascade>div {position:absolute;width:max-content;min-width:196px;padding:4px;background:var(--raised);border-radius:var(--panel);box-shadow:var(--shadow-float)}
+.cascade>button[aria-expanded=true] {background:var(--hover)}
+.cascade>div button {height:36px}
