@@ -1,17 +1,17 @@
 ---
 name: FastZip
 colors:
-  canvas: "#f3f6f8"
+  canvas: "#f7f7f7"
   surface: "#ffffff"
-  text: "#172732"
-  muted: "#4e606e"
-  action: "#006760"
-  primary: "#006e68"
-  selection: "#d8eeeb"
-  dark-canvas: "#1c242b"
-  dark-surface: "#141b21"
-  dark-text: "#eef4f6"
-  dark-primary: "#7adbd0"
+  text: "#171717"
+  muted: "#515151"
+  action: "#111111"
+  primary: "#171717"
+  selection: "#e3e3e3"
+  dark-canvas: "#101010"
+  dark-surface: "#080808"
+  dark-text: "#f5f5f5"
+  dark-primary: "#f5f5f5"
 ---
 
 # Design System: FastZip
@@ -20,7 +20,7 @@ colors:
 圧縮と展開のどちらも、目の前のファイルから始める。Windows の詳細表示に合わせ、場所・名前・更新日時・サイズを手がかりにする。
 
 ## Colors
-背景は薄い青灰、ファイル一覧は白。ダークテーマは濃い青灰に切り替える。青緑は現在の場所、選択、実行ボタンに使う。フォルダーは黄色、圧縮ファイルは青いファスナーで示す。
+ライトは白、ダークは黒を基調とする。実行ボタンは背景と明度を反転し、選択行はグレーとチェック、フォーカスは輪郭で示す。フォルダーと圧縮ファイルは形で区別する。警告や中止操作には赤を使い、画像のプレビューでは元の色を保つ。
 
 ## Typography
 Segoe UI と日本語のシステム書体を使う。名前は14px、日時とサイズは13px、状態は12px。数値は等幅数字を使う。長い名前は省略し、ポインターを置くと全文が読める。
