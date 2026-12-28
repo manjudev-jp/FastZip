@@ -350,7 +350,10 @@ function createExplorer(){
     compressSelection(Array.from(selected,resolved));
   }
   $("localPack").onclick=()=>{$("localMenu").hidePopover();compress();};
-  return {visit,compress,sync,deselect:()=>selectAll(false),updatePreview,selection:()=>Array.from(selected,resolved),count:()=>selected.size,extract(){
+  function ensureFolder(){
+    if(!folder&&!loading&&locations.length)return visit(locations[0][1]);
+  }
+  return {visit,compress,sync,ensureFolder,deselect:()=>selectAll(false),updatePreview,selection:()=>Array.from(selected,resolved),count:()=>selected.size,extract(){
     if(loading)return;
     if(!selected.size)return choose("archive");
     const file=selected.size===1&&resolved(selected.values().next().value);
@@ -361,6 +364,6 @@ function createExplorer(){
     for(const [key,path] of locations){
       const b=button(names[key],()=>visit(path),glyph[key]);b.title=path;$("shortcuts").append(b);
     }
-    if(locations.length)await visit(locations[0][1]);
+    if(screen==="empty"||screen==="selection")await ensureFolder();
   }};
 }

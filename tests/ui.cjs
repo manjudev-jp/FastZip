@@ -12,10 +12,11 @@ function mock(){
     event:{listen:async()=>{}},
     webview:{getCurrentWebview:()=>({onDragDropEvent:async f=>window.drop=f})},
     core:{invoke:async(name,args)=>{
-      if(name==="launch") return ["auto",[]];
+      if(name==="launch") return location.hash==="#direct"?["open",["C:/Test/one.zip"]]:["auto",[]];
       if(name==="choose")return window.pick;
       if(name==="places")return ["downloads","desktop","documents","pictures","home"].map(k=>[k,"C:/Users/Test/"+k]);
       if(name==="folder"){
+        window.folderReads=(window.folderReads||0)+1;
         if(window.largeFolder)return {path:args.path,items:window.largeFolder,skipped:0};
         const files=args.path.endsWith("desktop")?Array.from({length:500},(_,i)=>"item"+i+".txt"):["プロジェクト資料","写真","配布資料.zip","デザイン素材.7z","会議メモ.txt","売上レポート.xlsx","旅行の記録.jpg","請求書.pdf","バックアップ.tar.gz","ロゴ.png","契約書.docx","仕様書.pdf"];
         return {path:args.path,parent:"C:/Users/Test",skipped:0,items:files.map((n,i)=>({
@@ -51,7 +52,7 @@ async function run(){
     await tick();
     const mode=location.hash.slice(1);
     await applyTheme(mode==="text"?"dark":"light");
-    if(mode==="empty")return;
+    if(mode==="empty"||mode==="direct")return;
     if(["compress","working","done"].includes(mode)){
       await send("C:/Users/Test/Documents/企画書.pdf","C:/Users/Test/Documents/見積書.xlsx");
       $("packStart").click();
@@ -82,7 +83,7 @@ async function run(){
       ok($("back").disabled,"back");
       $("localSearch").value=".ZIP";$("localSearch").dispatchEvent(new Event("input"));
       ok(document.querySelectorAll(".localRow").length===1,"filter local files");
-      for(const [query,count] of [[".zipx",0],[".Zi",1],[".txt",1],[".zip",1]]){
+      for(const [query,count] of [[".zipx",0],[".Zi",1],[".txt",1],[".ZIP",1]]){
         $("localSearch").value=query;$("localSearch").dispatchEvent(new Event("input"));
         ok(document.querySelectorAll(".localRow").length===count,"refine "+query);
       }

@@ -398,6 +398,5 @@ function createArchiveView(){
   });
   return {show,reset,updatePreview,scope,canConfigure,selected:()=>chosen.size?[...chosen]:null,
     leave(){cancelDrag();savedScroll=rows.scrollTop;preview.hide();},
-    stopIfLoading(){if(loading)reset();},
     clear(){clearSelection();sync();}};
 }

@@ -285,7 +285,7 @@ function render(next=current.items.length?(extracting()?"browser":"selection"):"
   $("previewToggle").disabled=!inside&&!local;
   $("unpack").disabled=busy()||inside;
   $("pack").title="選択した項目を圧縮（未選択なら圧縮リストを使用）";
-  if(local){explorer.sync();preview.visible(true);explorer.updatePreview();}
+  if(local){explorer.ensureFolder();explorer.sync();preview.visible(true);explorer.updatePreview();}
   else if(!inside)preview.hide();
   $("applyOutput").disabled=false;
   pose();
@@ -330,7 +330,7 @@ function compressSelection(items){
 $("home").onclick=()=>{
   if(busy()||picking)return;
   current=pack;render("empty");
-  $("refresh").click();
+  if(!$("localRows").hasAttribute("aria-busy"))$("refresh").click();
 };
 $("pack").onclick=()=>{
   if(busy()||picking)return;
@@ -426,7 +426,7 @@ async function start(scope="normal"){
   if(!current.direct&&scope==="normal"&&(extracting()?$("unpack").disabled:$("packStart").disabled))return;
   const ext=extracting();
   const selected=ext&&scope==="normal"?browser.selected():null;
-  if(ext)browser.stopIfLoading();
+  if(ext&&!selected)browser.reset();
   const name=outputName();
   if(!name) { $("name").focus(); return; }
   const job={inputs:current.items.map(f=>f.path),directory:current.destination||parent(current.items[0].path),
@@ -512,8 +512,9 @@ async function init(){
   const [action,paths]=await invoke("launch");
   if(action==="extract" || action==="extract-to" || action==="open") current=unpack;
   if(action==="zip"){format="zip";level=1;}
-  explorer.init().catch(error);
-  await add(paths,action==="auto",action==="extract" || action==="zip");
+  try{
+    await add(paths,action==="auto",action==="extract" || action==="zip");
+  }finally{explorer.init().catch(error);}
   if(action==="pack"||action==="extract-to")configure("all");
 }
 init().catch(error);

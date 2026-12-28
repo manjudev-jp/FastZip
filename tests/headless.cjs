@@ -56,6 +56,14 @@ async function checkSelection(page) {
       assert.ok(await page.evaluate(()=>explorer.selection().length)>15);
     }
   }
+  await page.goto("about:blank");
+  await page.goto(url+"#direct");
+  await page.locator(".member").first().waitFor();
+  assert.equal(await page.evaluate(()=>window.folderReads||0),0);
+  await page.locator("#archiveBack").click();
+  await page.locator(".localRow").first().waitFor();
+  assert.equal(await page.evaluate(()=>window.folderReads),1);
+  console.log("PASS direct launch without background folder reads");
   console.log("PASS pointer selection, Ctrl, reverse, Escape, scroll, folder navigation");
 }
 
