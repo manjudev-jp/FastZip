@@ -29,3 +29,33 @@ zip = { version = "9.10", default-features = false, features = ["deflate-flate2-
 
 [profile.release]
 strip = true
+lto = "thin"
+codegen-units = 1
+
+# Optimize the desktop framework for size, keep codec hot paths at level 3.
+[profile.release.package."*"]
+opt-level = "s"
+
+[profile.release.package.zip]
+opt-level = 3
+
+[profile.release.package.zlib-rs]
+opt-level = 3
+
+[profile.release.package.flate2]
+opt-level = 3
+
+[profile.release.package.crc32fast]
+opt-level = 3
+
+[profile.release.package.sevenz-rust2]
+opt-level = 3
+
+[profile.release.package.lzma-rust2]
+opt-level = 3
+
+[profile.release.package.tar]
+opt-level = 3
+
+[profile.release.package.crossbeam-channel]
+opt-level = 3
