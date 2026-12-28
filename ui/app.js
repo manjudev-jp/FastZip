@@ -190,7 +190,7 @@ function pose(drag=false){
 function settings(){
   const ext=extracting();
   const {destination,items,name,autoOpen}=current;
-  $("optionsTitle").textContent=ext?"展開設定":"圧縮設定";
+  $("optionsTitle").textContent=ext?"展開設定":`圧縮設定　${current.direct?"選択中":"リスト"} ${items.length.toLocaleString()} 項目`;
   $("compression").hidden=ext;
   $("explain").hidden=!ext;
   $("nameLabel").textContent=ext?"フォルダー名":"ファイル名";
@@ -210,8 +210,8 @@ function settings(){
 let previousOptions=null;
 function configure(scope="normal"){
   if(picking||busy()||document.querySelector("dialog[open]"))return;
-  if(screen!=="browser"&&screen!=="selection")return;
-  if(extracting() ? !browser.canConfigure() : $("packStart").disabled)return;
+  if(!current.direct&&screen!=="browser"&&screen!=="selection")return;
+  if(extracting() ? !browser.canConfigure() : !current.direct&&$("packStart").disabled)return;
   previousOptions={name:current.name,destination:current.destination,autoOpen:current.autoOpen,autoClose:current.autoClose,remember:current.remember,format,level};
   settings();
   $("scopeSetting").hidden=!extracting();
@@ -224,6 +224,7 @@ function discardOptions(){
   if(!previousOptions)return;
   const {format:oldFormat,level:oldLevel,...draft}=previousOptions;
   Object.assign(current,draft);
+  if(current.direct)current=pack;
   format=oldFormat;level=oldLevel;previousOptions=null;
   $("outputDialog").close();
 }
@@ -260,12 +261,12 @@ function render(next=current.items.length?(extracting()?"browser":"selection"):"
   $("home").disabled=$("pack").disabled=$("addMenuButton").disabled=busy();
   $("previewToggle").disabled=!inside&&!local;
   $("unpack").disabled=busy()||inside;
-  $("pack").title=screen==="selection"?"圧縮リストを圧縮":"選択した項目を圧縮";
+  $("pack").title="選択した項目を圧縮（未選択なら圧縮リストを使用）";
   if(local){explorer.sync();preview.visible(true);explorer.updatePreview();}
   else if(!inside)preview.hide();
   $("applyOutput").disabled=false;
   pose();
-  if(screen==="selection"){list();$("pack").disabled=$("packStart").disabled;}
+  if(screen==="selection")list();
   else $("list").replaceChildren();
   if(screen==="browser") browser.show(current.items[0].path).catch(error);
 }
@@ -278,7 +279,7 @@ function clear(){
   render();
 }
 $("clear").onclick=clear;
-$("again").onclick=()=>{clear();$("files").click();};
+$("again").onclick=()=>choose("file",true);
 $("closeArchive").onclick=clear;
 $("other").onclick=()=>choose("archive");
 $("defaults").onclick=()=>{
@@ -288,28 +289,30 @@ $("defaults").onclick=()=>{
   current.autoOpen=current.autoClose=current.remember=false;
   settings();
 };
-function changeMode(target){
-  if(busy() || picking) return;
-  if(target===pack&&!pack.items.length)return choose("file");
-  if(target===unpack&&!unpack.items.length&&!isArchive(current.items))return choose("archive");
-  if(current===target){
-    if(screen==="done") clear();
-    return;
-  }
-  if(target===unpack && !target.items.length && isArchive(current.items)) target.items=[...current.items];
-  current=target;
-  render();
+// A direct command borrows preferences, never the contents of the tray.
+function compressSelection(items){
+  if(busy()||picking||document.querySelector("dialog[open]"))return;
+  current={...pack,items,name:"",direct:true};
+  configure();
 }
 $("home").onclick=()=>{
   if(busy()||picking)return;
   current=pack;render("empty");
   $("refresh").click();
 };
-$("pack").onclick=()=>screen==="empty"?explorer.compress():screen==="selection"?configure():changeMode(pack);
+$("pack").onclick=()=>{
+  if(busy()||picking)return;
+  if(screen==="empty"||screen==="selection"){
+    if(screen==="selection"&&!explorer.selection().length)return $("packStart").click();
+    return explorer.compress();
+  }
+  if(!pack.items.length)return choose("file");
+  current=pack;render();
+};
 $("unpack").onclick=()=>{
   if(screen==="empty"||screen==="selection")explorer.extract();
   else if(screen==="browser")configure();
-  else changeMode(unpack);
+  else choose("archive");
 };
 for(const b of $("level").children) b.onclick=()=>{
   level=Number(b.dataset.level);
@@ -343,7 +346,7 @@ async function add(paths,auto=false,quick=false){
   }
   render();
 }
-async function choose(kind){
+async function choose(kind,auto=false){
   if(busy() || picking) return;
   picking=true;
   try {
@@ -355,7 +358,7 @@ async function choose(kind){
     if(kind==="destination"){
       current.destination=paths[0];
       settings();
-    } else await add(paths,kind==="file"&&!current.items.length);
+    } else await add(paths,auto);
   } catch(e) {error(e);} finally {picking=false;}
 }
 $("archiveBack").onclick=()=>{current=pack;render();$("localRows").focus();};
@@ -384,8 +387,8 @@ function progress(p){
 }
 
 async function start(scope="normal"){
-  if((screen!=="selection" && screen!=="browser") || picking || document.querySelector("dialog[open]")) return;
-  if(scope==="normal"&&(extracting()?$("unpack").disabled:$("packStart").disabled))return;
+  if((!current.direct&&screen!=="selection" && screen!=="browser") || picking || document.querySelector("dialog[open]")) return;
+  if(!current.direct&&scope==="normal"&&(extracting()?$("unpack").disabled:$("packStart").disabled))return;
   const ext=extracting();
   const selected=ext&&scope==="normal"?browser.selected():null;
   if(ext)browser.stopIfLoading();
@@ -420,7 +423,12 @@ async function start(scope="normal"){
     const amounts=selected?size(to):size(from)+" → "+size(to);
     const duration=elapsed<1000?Math.ceil(elapsed)+" ms":(elapsed/1000).toFixed(2)+" 秒";
     $("details").textContent=result.items.toLocaleString()+" 項目　"+amounts+"　"+duration;
-    if(!selected){current.items=[];current.name="";}
+    if(current.direct){
+      const {autoOpen,autoClose,remember,destination}=current;
+      Object.assign(pack,{autoOpen,autoClose,remember,destination});
+      current=pack;
+      explorer.deselect();
+    }else if(!selected){current.items=[];current.name="";}
     render("done");
     const {autoOpen,autoClose}=current;
     if(!current.remember)current.autoOpen=current.autoClose=false;
@@ -429,6 +437,7 @@ async function start(scope="normal"){
       if(autoClose&&screen==="done"&&!$("cancel").disabled)await invoke("close_after_success");
     }catch(e){dialog("完了後の操作に失敗しました",String(e));}
   } catch(e) {
+    if(current.direct)current=pack;
     render();
     if(e!=="cancelled")error(e);
     else notice("処理をキャンセルしました");
@@ -448,11 +457,10 @@ document.addEventListener("keydown",e=>{
   if((screen==="empty"||screen==="selection")&&e.key==="F5"){e.preventDefault();$("refresh").click();return;}
   if(!e.ctrlKey)return;
   if((screen==="empty"||screen==="selection")&&e.key.toLowerCase()==="f"){e.preventDefault();$("localSearch").focus();return;}
-  if(e.key.toLowerCase()==="o"){ e.preventDefault(); $("files").click(); }
-  if(e.key==="Enter"&&screen==="empty"){e.preventDefault();explorer.compress();return;}
-  if(e.key==="Enter"&&(screen==="browser"||screen==="selection")){
+  if(e.key.toLowerCase()==="o"){ e.preventDefault(); choose("file",true); }
+  if(e.key==="Enter"&&["empty","selection","browser"].includes(screen)){
     e.preventDefault();
-    $(extracting()?"unpack":"packStart").click();
+    $(screen==="browser"||isArchive(explorer.selection())?"unpack":"pack").click();
   }
 });
 render();
@@ -465,7 +473,7 @@ async function init(){
     if(p.type==="over") return;
     document.documentElement.dataset.input="pointer";
     pose(p.type==="enter");
-    if(p.type==="drop") add(p.paths,screen==="empty"||current===pack&&!pack.items.length).catch(error);
+    if(p.type==="drop") add(p.paths,screen==="done"||screen==="empty"||current===pack&&!pack.items.length).catch(error);
   });
   const [action,paths]=await invoke("launch");
   if(action==="extract" || action==="extract-to" || action==="open") current=unpack;
