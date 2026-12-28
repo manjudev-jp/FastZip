@@ -261,12 +261,12 @@ void display(bool clearLocal=false){
     selectChanged();layout();
 }
 void resetRows(){
-    syncing=true;ListView_SetItemCount(list,0);browser.visible.clear();browser.rows.clear();
+    syncing=true;ListView_SetItemCount(list,0);browser.visible.clear();browser.order.clear();browser.rows.clear();
     SetWindowText(search,L"");query.clear();syncing=false;
     large=false;clearPreview();
 }
 void renderRows(){
-    browser.filter(query);browser.sort();display();
+    browser.sort();browser.filter(query);display();
 }
 void navigate(Location to,bool remember,bool refresh){
     if(to.path.empty())return;
@@ -432,7 +432,7 @@ void action(int id){
         auto old=mono;mono=font(14*zoom/100,false,L"Consolas");SendMessage(editor,WM_SETFONT,(WPARAM)mono,TRUE);DeleteObject(old);
         InvalidateRect(control(Reset),nullptr,TRUE);repaint();break;}
     case Name:case Date:case Type:case Size:
-        b.desc=b.column==id-Name?!b.desc:false;b.column=id-Name;b.sort();display();break;
+        b.desc=b.column==id-Name?!b.desc:false;b.column=id-Name;renderRows();break;
     case PickLocation:{auto paths=pick(win,true,false);if(!paths.empty())navigate({paths.front()});break;}
     case PickFile:case PickFolder:add(pick(win,id==PickFolder,true));break;
     case ShowFolder:reveal(loc.archive?parent(loc.path):loc.path);break;
@@ -588,7 +588,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_COMMAND:
         if(LOWORD(w)==Search){
             if(HIWORD(w)==EN_CHANGE&&!syncing){
-                query=textOf(search);browser.filter(query);browser.sort();display(true);
+                query=textOf(search);browser.filter(query);display(true);
             }else repaint();
         }else if(HIWORD(w)==BN_CLICKED)action(LOWORD(w));return 0;
     case WM_NOTIFY:return notify((NMHDR*)l);

@@ -27,7 +27,7 @@ Str stem(const Str&s){return ends(s,L".tar.gz")?base(s).substr(0,base(s).size()-
 Str sizeText(Bytes n){
     if(n<1024)return to_wstring(n)+L" B";
     double v=double(n);int i=0;while(v>=1024&&i<4){v/=1024;++i;}
-    wchar_t buf[48];swprintf_s(buf,L"%.1f %s",v, L"" );return Str(buf)+std::array<Wide,5>{L"B",L"KiB",L"MiB",L"GiB",L"TiB"}[i];
+    wchar_t buf[48];swprintf_s(buf,L"%.1f ",v);return Str(buf)+std::array<Wide,5>{L"B",L"KiB",L"MiB",L"GiB",L"TiB"}[i];
 }
 Str dateText(Bytes n){
     if(!n)return L"";
@@ -117,7 +117,7 @@ struct Browser{
     Location here;
     std::vector<Location> back,forward;
     Rows all,rows;
-    std::vector<size_t> visible;
+    std::vector<size_t> visible,order;
     std::set<Str> selected;
     Paths basket;
     int column=0;
@@ -152,7 +152,8 @@ struct Browser{
         return out;
     }
     void sort(){
-        std::sort(visible.begin(),visible.end(),[this](size_t x,size_t y){
+        order.resize(rows.size());for(size_t i=0;i<rows.size();++i)order[i]=i;
+        std::sort(order.begin(),order.end(),[this](size_t x,size_t y){
             auto&a=rows[x];auto&b=rows[y];
             if(a.folder!=b.folder)return a.folder;
             int cmp=0;
@@ -165,7 +166,7 @@ struct Browser{
     }
     void filter(const Str& needle){
         visible.clear();
-        for(size_t i=0;i<rows.size();++i)
+        for(size_t i:order)
             if(needle.empty()||StrStrIW(rows[i].name.c_str(),needle.c_str()))visible.push_back(i);
     }
 };
