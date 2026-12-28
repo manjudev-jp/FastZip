@@ -37,6 +37,17 @@ async function capture(){
         if(errors.length)throw errors[0];
         const dir=width===760||["compress","working","done"].includes(name)?"target":"docs/screenshots";
         await page.screenshot({path:dir+"/"+name+".png"});
+        if(name==="home"){
+          await page.locator(".localRow").filter({hasText:"配布資料.zip"}).click({button:"right"});
+          await page.locator("#archiveMenu>button").hover();
+          await page.locator("#chooseExtract").hover({timeout:3000});
+          await page.screenshot({path:"target/menu.png"});
+          await page.locator("#chooseExtract").click();
+          await page.locator("#outputDialog[open]").waitFor({timeout:3000});
+          await page.locator("#dismissOutput").click();
+          await page.locator("#archiveBack").click();
+          await page.locator("#localRows").press("Escape");
+        }
         if(name==="home"||name==="compress"){
           await page.evaluate(()=>applyTheme("dark"));
           if(name==="compress"){
