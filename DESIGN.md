@@ -1,45 +1,34 @@
 ---
 name: FastZip
 colors:
-  canvas: "#f7f7f7"
   surface: "#ffffff"
-  text: "#171717"
-  muted: "#515151"
-  action: "#111111"
-  primary: "#171717"
-  selection: "#e3e3e3"
-  dark-canvas: "#101010"
-  dark-surface: "#080808"
-  dark-text: "#f5f5f5"
-  dark-primary: "#f5f5f5"
+  text: "#1f1f1f"
+  muted: "#69696c"
+  border: "#ebebeb"
+  subtle: "#f8f8f8"
+  selection: "#d2e7ff"
+  dark-surface: "#1c1c1e"
+  dark-text: "#e4e4e6"
+  dark-selection: "#1d4776"
 ---
 
-# Design System: FastZip
+# FastZip の画面設計
 
-## Overview
-圧縮と展開のどちらも、目の前のファイルから始める。Windows の詳細表示に合わせ、場所・名前・更新日時・サイズを手がかりにする。
+[affectUI のデザインシステム](https://www.affectui.com/design-system) と [Agent Finder の Clean 表示](https://www.affectui.com/components/agent-finder) を基準にする。実装は Win32 の標準コントロールと GDI+。寸法は 96 DPI を基準にする。
 
-## Colors
-ライトは白、ダークは黒を基調とする。実行ボタンは背景と明度を反転し、選択行は青い背景、フォーカスは輪郭で示す。
+## 一覧とプレビュー
 
-ファイルの種類はアイコンの形と色で区別する。フォルダーは黄、圧縮ファイルは青、画像は紫、文書は青灰、PDF は赤、表計算は緑とする。ロゴとプレビューは元の色を保つ。警告や中止操作には赤を使う。
+- 上の操作は一段。戻る、進む、上の階層、現在の場所、追加、圧縮、展開、表示切り替え、検索、プレビュー、その他の順に並べる。場所一覧は現在の場所から開く。
+- 一覧が初期表示。アイコンと一覧を切り替えても、選択状態と場所を保つ。行は白と薄いグレーを交互に使い、選択範囲を青で示す。フォルダーは青、ファイルは種類によって色を変える。
+- 右ペインは標準で幅 310。境界をドラッグして調整し、最小幅は 246、一覧には幅 440 以上を残す。小さいウィンドウでは種類、更新日時の順に列を省略する。
+- 選択なしでは場所の概要、単一選択では内容または属性、複数選択では選んだ名前を出す。圧縮と展開の設定は実行ボタンを押したときだけ開く。
 
-## Typography
-Segoe UI と日本語のシステム書体を使う。名前は14px、日時とサイズは13px、状態は12px。数値は等幅数字を使う。長い名前は省略し、ポインターを置くと全文が読める。
+## 表示と動き
 
-## Layout
-画面の上から操作、場所と検索、一覧、選択数の順に並べる。左の場所一覧は202px。幅が足りないときは種類、次に更新日時を省く。一覧の幅が740px以下の場合は場所一覧を隠し、必要に応じて右にプレビューを開く。
+- [余白](https://www.affectui.com/design-system/spacing) は 2 px 単位、主な操作の高さは 32 px。[角丸](https://www.affectui.com/design-system/radius) は小さな部品に 5 px、操作に 7 px。ツールバーの線画は丸い端の 1.5 px。
+- 日本語は Yu Gothic UI。場所名は 15 px、一覧は 14 px、補足情報は 13 px。日本語の可読性に合わせて補助テキストのコントラストを高める。
+- [フォーカス](https://www.affectui.com/design-system/focus) はキーボード操作時に青い 2 px の輪郭を描く。検索欄は入力中だけ境界線を強める。
+- [モーション](https://www.affectui.com/design-system/motion) のホバーは 120 ms、cubic-bezier(0.22, 1, 0.36, 1)。Windows のアニメーション設定に従う。処理の開始や結果の表示をアニメーションの完了まで待たせない。
+- ファイル選択、コンテキストメニュー、ウィンドウ枠などは Windows の標準動作に従う。テーマは Windows 連動、ライト、ダークを選べる。
 
-## Elevation & Depth
-作業面は罫線で区切る。影はメニューや設定画面など一時的に重なる部分に限定する。
-
-## Shapes
-一覧は四角い行で構成する。ボタンと入力欄は角を7px、ダイアログは12px丸める。
-
-## Components
-ファイル行は44px。仮想スクロールの高さとCSSを同時に変更する。圧縮と展開は同列の操作。進捗とキャンセル、処理結果と保存先は同じ位置で表示する。キーボード操作と視覚効果を減らす設定では遷移を省く。
-
-## Do's and Don'ts
-選択の有無は青い背景と選択数、aria-selectedで示す。並べ替えで選択を変えない。通常の一覧に設定パネルを常設しない。
-
-画面見本は tests/ui.cjs の架空のデータを tests/screenshots.cjs で撮影したもの。アプリのロゴは既存の ui/brand.png を使う。
+実装は `native/paint.h`、`native/ui.cpp`、`native/platform.h`、`native/selection.h` を参照。

@@ -2,10 +2,10 @@
 <!-- impeccable:product-schema 1 -->
 
 ## Platform
-web
+Windows desktop
 
 ## Stack
-Windows x64 の Tauri 2 と WebView2。HTML、CSS、JavaScript と Rust で構成し、画面は実行ファイルに埋め込む。
+Windows x64。Rust の処理エンジンと C++17 の Win32 UI を単体 EXE にリンクする。
 
 ## Users
 Windows のエクスプローラーからファイルを扱う日本語ユーザー。圧縮と展開を同じ頻度で使う。
@@ -20,13 +20,13 @@ Windows のエクスプローラーからファイルを扱う日本語ユーザ
 起動直後からどちらの操作にもすぐ進めること。マウス、ドロップ、キーボードを併用する。
 
 ## Capabilities and Constraints
-ZIP、7z、tar.gz。通常の起動で中身を表示し、右クリックから展開できる。Windows 連携は任意。圧縮と展開の設定は実行前だけ表示する。最小サイズは 760 × 558。
+ZIP、7z、tar.gz。通常の起動で中身を表示し、右クリックから展開できる。Windows 連携は任意。圧縮と展開の設定は実行前だけ表示する。最小サイズは 800 × 540。
 
 ## Brand Commitments
 FastZip。日本語表記は「圧縮ファイル」に統一する。
 
 ## Evidence on Hand
-機能は README.md、操作例は tests/ui.cjs、アプリアイコンは icons/icon.ico を参照する。
+機能は README.md、操作例は scripts/test-native.ps1、アプリアイコンは icons/icon.ico を参照する。
 
 ## Product Principles
 操作を待たせない。中身と展開対象を区別する。ユーザーが選んだ項目を保持する。
