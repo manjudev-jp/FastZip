@@ -25,6 +25,9 @@ foreach ($match in [regex]::Matches($readme, '\((docs/screenshots/[^)]+)\)')) {
     $readme=$readme.Replace("($image)","($docs/${image}?raw=true)")
 }
 $readme=$readme.Replace('(DESIGN.md)',"($docs/DESIGN.md)")
+foreach ($dir in 'examples','benchmarks') {
+    $readme=$readme.Replace("]($dir/","]($docs/$dir/")
+}
 [IO.File]::WriteAllText((Join-Path $PWD 'target/portable-readme.md'),$readme)
 $files = [ordered]@{
     'FastZip.exe' = $exe.FullName
