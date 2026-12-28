@@ -42,6 +42,8 @@ int fade(ULONGLONG elapsed){
     double u=1-hi;return int(100*u*u*u);
 }
 void layout();
+void view(int,bool);
+#include "selection.h"
 void action(int id);
 void preview();
 void navigate(Location to,bool remember=true,bool refresh=false);
@@ -249,6 +251,7 @@ void selectChanged(){
     KillTimer(win,2);SetTimer(win,2,65,nullptr);
 }
 void display(bool clearLocal=false){
+    marquee.finish(false);marquee.anchor=-1;
     syncing=true;hot=-1;
     if(clearLocal&&!browser.here.archive)browser.selected.clear();
     ListView_SetItemState(list,-1,0,LVIS_SELECTED|LVIS_FOCUSED);
@@ -261,6 +264,7 @@ void display(bool clearLocal=false){
     selectChanged();layout();
 }
 void resetRows(){
+    marquee.finish(false);
     syncing=true;ListView_SetItemCount(list,0);browser.visible.clear();browser.order.clear();browser.rows.clear();
     SetWindowText(search,L"");query.clear();syncing=false;
     large=false;clearPreview();
@@ -484,6 +488,8 @@ void createControls(){
 
 LRESULT CALLBACK track(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR){
     int id=GetDlgCtrlID(h);
+    if(h==list&&marquee.handle(msg,w,l))return 0;
+    if(h==list&&msg==WM_PAINT&&marquee.moved){auto result=DefSubclassProc(h,msg,w,l);marquee.outline();return result;}
     if(id==Separator){
         if(msg==WM_SETCURSOR){SetCursor(LoadCursor(nullptr,IDC_SIZEWE));return TRUE;}
         if(msg==WM_LBUTTONDBLCLK){side=310;save(L"Side",side);layout();return 0;}
@@ -552,7 +558,8 @@ bool keys(MSG&m){
     else if(ctrl&&k==VK_RETURN)action(browser.here.archive?Extract:Pack);
     else if(k==VK_F5)action(Refresh);
     else if(k==VK_ESCAPE){
-        if(large)action(Close);
+        if(marquee.down)marquee.finish(true);
+        else if(large)action(Close);
         else if(!query.empty()||f==search){SetWindowText(search,L"");SetFocus(list);}
         else if(busy())action(Cancel);
         else{browser.selected.clear();ListView_SetItemState(list,-1,0,LVIS_SELECTED);selectChanged();}
@@ -600,7 +607,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         DragFinish(drop);launch(paths);return 0;}
     case WM_TIMER:
         if(w==1){poll();if(busy()){RECT r={0,bottom,width,height};InvalidateRect(win,&r,FALSE);}}
-        if(w==2){KillTimer(win,2);preview();}
+        if(w==2&&!marquee.down){KillTimer(win,2);preview();}
         if(w==3){
             bool any=false;
             for(auto&[id,v]:fades)if(v>0&&v<100){v=fade(GetTickCount64()-started[id]);InvalidateRect(control(id),nullptr,FALSE);any|=v>0;}
