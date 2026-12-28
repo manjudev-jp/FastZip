@@ -24,12 +24,23 @@ Str notice,description,query,previewKey;
 Picture pictureData;
 std::mutex lockProgress;
 Str operation;
-bool grid=false,pane=true,large=false,syncing=false,hasText=false,drag=false,closing=false,basketJob=false;
+bool keyboard=false,grid=false,pane=true,large=false,syncing=false,hasText=false,drag=false,closing=false,basketJob=false;
 int zoom=100,side=310,width,height,split,top,bottom,hot=-1;
 int cols[5];
 RECT searchBox;
 HIMAGELIST icons[2]{};
 std::map<int,int> fades;
+std::map<int,ULONGLONG> started;
+// affectUI --aui-ease, cubic-bezier(.22,1,.36,1), sampled over 120 ms.
+int fade(ULONGLONG elapsed){
+    if(elapsed>=120)return 0;
+    double lo=0,hi=1;
+    for(int i=0;i<10;i++){
+        double t=(lo+hi)*.5,u=1-t;
+        if(.66*u*u*t+1.08*u*t*t+t*t*t<elapsed/120.)lo=t;else hi=t;
+    }
+    double u=1-hi;return int(100*u*u*u);
+}
 void layout();
 void action(int id);
 void preview();
@@ -58,10 +69,10 @@ void themeChanged(){
 }
 void fonts(){
     for(auto h:{normal,small,bold,title,mono})if(h)DeleteObject(h);
-    normal=font(14);small=font(13);bold=font(14,true);title=font(16,true);mono=font(14*zoom/100,false,L"Consolas");
+    normal=font(14);small=font(13);bold=font(14,true);title=font(15,true);mono=font(14*zoom/100,false,L"Consolas");
     for(HWND h=GetWindow(win,GW_CHILD);h;h=GetWindow(h,GW_HWNDNEXT))SendMessage(h,WM_SETFONT,(WPARAM)(h==editor?mono:normal),TRUE);
     for(int i=0;i<2;i++){
-        int px=d(i?60:34);
+        int px=d(i?60:30);
         auto previous=icons[i];
         icons[i]=ImageList_Create(px,px,ILC_COLOR32,1,1);
         ListView_SetImageList(list,icons[i],i?LVSIL_NORMAL:LVSIL_SMALL);
@@ -73,7 +84,7 @@ void layout(){
     RECT r;GetClientRect(win,&r);width=r.right;height=r.bottom;
     if(!width||!height)return;
     bool compact=width<d(950);
-    int bar=d(66),x=d(12),b=d(32),y=(bar-b)/2;
+    int bar=d(60),x=d(12),b=d(32),y=(bar-b)/2;
     for(int id:{Back,Forward,Up}){place(id,x,y,d(28),b);x+=d(28);}
     int right=width-d(10);
     auto end=[&](int id,int px,int gap=4){right-=d(px);place(id,right,y,d(px),b);right-=d(gap);};
@@ -125,7 +136,7 @@ void button(DRAWITEMSTRUCT&it){
         rounded(dc,r,RGB(mix(GetRValue(c.paper),GetRValue(c.hover)),mix(GetGValue(c.paper),GetGValue(c.hover)),mix(GetBValue(c.paper),GetBValue(c.hover))));
     }
     if(id==Places){
-        label(dc,{d(7),d(2),w-d(24),h/2+d(2)},browser.here.title(),ink,title);
+        label(dc,{d(7),0,w-d(24),h/2+d(2)},browser.here.title(),ink,title);
         label(dc,{d(7),h/2,w-d(10),h-d(2)},browser.here.archive?L"圧縮ファイル":L"この PC  /  "+to_wstring(browser.rows.size())+L" 項目",c.sub,small);
         glyph(dc,Places,w-d(20),(h-d(14))/2,c.sub,14);
     }else if(head){
@@ -141,7 +152,7 @@ void button(DRAWITEMSTRUCT&it){
         glyph(dc,id,d(8),(h-d(18))/2,ink);label(dc,{d(32),0,w,h},textOf(it.hwndItem),ink,bold);
     }else if(id==Reset||id==Cancel)label(dc,r,id==Reset?to_wstring(zoom)+L"%":L"キャンセル",ink,small,DT_CENTER);
     else if(id!=Separator)glyph(dc,id,(w-d(18))/2,(h-d(18))/2,ink);
-    if((it.itemState&ODS_FOCUS)&&!(it.itemState&ODS_NOFOCUSRECT)){InflateRect(&r,-2,-2);DrawFocusRect(dc,&r);}
+    if((it.itemState&ODS_FOCUS)&&!(it.itemState&ODS_NOFOCUSRECT)){InflateRect(&r,-2,-2);focusRing(dc,r);}
 }
 void drawRow(NMLVCUSTOMDRAW&draw){
     int i=int(draw.nmcd.dwItemSpec);if(!browser.valid(i))return;
@@ -151,7 +162,7 @@ void drawRow(NMLVCUSTOMDRAW&draw){
     if(grid){r.right=r.left+d(112);r.bottom=r.top+d(94);}
     fill(dc,r,c.paper);InflateRect(&r,-1,-1);
     if(selected||i==hot||(!grid&&i%2))rounded(dc,r,selected?c.selected:i==hot?c.hover:c.stripe,5);
-    if(GetFocus()==list&&ListView_GetItemState(list,i,LVIS_FOCUSED)&&!selected)DrawFocusRect(dc,&r);
+    if(GetFocus()==list&&ListView_GetItemState(list,i,LVIS_FOCUSED)&&keyboard)focusRing(dc,r);
     if(grid){
         fileIcon(dc,(r.left+r.right-d(54))/2,r.top+d(5),d(54),row.name,row.folder);
         label(dc,{r.left+d(3),r.top+d(59),r.right-d(3),r.bottom},row.name,c.ink,small,DT_CENTER);
@@ -171,9 +182,9 @@ int current(){
 }
 void paint(HDC dc){
     RECT r;GetClientRect(win,&r);auto&c=colors;fill(dc,r,c.paper);
-    rounded(dc,searchBox,c.field,7,GetFocus()==search?c.blue:CLR_INVALID);
+    rounded(dc,searchBox,c.field,7,GetFocus()==search?(dark?RGB(77,77,81):RGB(222,222,222)):c.line);
     glyph(dc,Find,searchBox.left+d(8),searchBox.top+d(8),c.sub,16);
-    fill(dc,{0,d(66)-1,width,d(66)},c.line);
+    fill(dc,{0,d(60)-1,width,d(60)},c.line);
     fill(dc,{0,top-1,split,top},c.line);
     fill(dc,{0,bottom,width,bottom+1},c.line);
     if(pane||large){
@@ -182,7 +193,7 @@ void paint(HDC dc){
         bool dir=!one?!browser.here.archive:browser.at(i).folder;
         int left=split+d(22),right=width-d(22),center=(split+width)/2;
         bool content=hasText||!pictureData.pixels.empty();
-        label(dc,{left,d(73),width-d(76),d(103)},content?name:L"プレビュー",c.ink,bold);
+        label(dc,{left,d(68),width-d(76),d(103)},content?name:L"プレビュー",c.ink,bold);
         if(content){
             label(dc,{left,d(102),right,d(125)},one?browser.at(i).type()+L"   ·   "+sizeText(browser.at(i).size):L"",c.sub,small);
             if(!pictureData.pixels.empty())pictureData.paint(dc,{left,d(140),right,bottom-d(54)},zoom);
@@ -217,7 +228,7 @@ void paint(HDC dc){
 }
 void clearPreview(){
     loading.cancel();pictureData={};description.clear();hasText=false;previewKey.clear();
-    SetWindowText(editor,L"");zoom=100;
+    SetWindowText(editor,L"");if(zoom!=100){zoom=100;auto old=mono;mono=font(14,false,L"Consolas");SendMessage(editor,WM_SETFONT,(WPARAM)mono,TRUE);DeleteObject(old);}
 }
 void preview(){
     int i=current();
@@ -225,7 +236,7 @@ void preview(){
     auto&row=browser.at(i);auto key=browser.path(row);
     if(key==previewKey){layout();return;}
     clearPreview();previewKey=key;
-    if(!packed(key)){
+    if(!packed(key)&&!ends(key,L".pdf")&&!ends(key,L".docx")&&!ends(key,L".xlsx")&&!ends(key,L".pptx")&&!ends(key,L".exe")){
         auto file=browser.here.archive?browser.here.path:key;
         Str member=browser.here.archive?key:L"";
         description=L"読み込み中…";
@@ -307,7 +318,7 @@ void add(Paths paths){
 }
 void poll(){
     reading.poll([](Result r){
-        notice=r.text;
+        if(notice==L"読み込み中…"||!r.text.empty())notice=r.text;
         if(r.error){alert(r.text);if(!browser.back.empty())action(Back);return;}
         if(browser.here.archive){browser.all=std::move(r.rows);browser.branch();}else browser.rows=std::move(r.rows);
         renderRows();
@@ -487,11 +498,11 @@ LRESULT CALLBACK track(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR){
             LVHITTESTINFO info{};info.pt={GET_X_LPARAM(l),GET_Y_LPARAM(l)};
             int next=ListView_HitTest(list,&info);
             if(next!=hot){if(hot>=0)ListView_RedrawItems(list,hot,hot);hot=next;if(hot>=0)ListView_RedrawItems(list,hot,hot);}
-        }else if(!fades[id]){fades[id]=100;InvalidateRect(h,nullptr,FALSE);}
+        }else if(fades[id]!=100){fades[id]=100;InvalidateRect(h,nullptr,FALSE);}
     }
     if(msg==WM_MOUSELEAVE){
         if(h==list){if(hot>=0)ListView_RedrawItems(list,hot,hot);hot=-1;}
-        else{BOOL motion=TRUE;SystemParametersInfo(SPI_GETCLIENTAREAANIMATION,0,&motion,0);fades[id]=motion?99:0;InvalidateRect(h,nullptr,FALSE);if(motion)SetTimer(win,3,16,nullptr);}
+        else{BOOL motion=TRUE;SystemParametersInfo(SPI_GETCLIENTAREAANIMATION,0,&motion,0);started[id]=GetTickCount64();fades[id]=motion?99:0;InvalidateRect(h,nullptr,FALSE);if(motion)SetTimer(win,3,16,nullptr);}
     }
     if(h==list&&msg==WM_PAINT&&browser.visible.empty()){
         auto result=DefSubclassProc(h,msg,w,l);HDC dc=GetDC(h);RECT r;GetClientRect(h,&r);
@@ -588,11 +599,11 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         for(UINT i=0;i<count;i++){UINT n=DragQueryFile(drop,i,nullptr,0);Str file(n+1,0);DragQueryFile(drop,i,file.data(),n+1);file.resize(n);paths.push_back(file);}
         DragFinish(drop);launch(paths);return 0;}
     case WM_TIMER:
-        if(w==1)poll();
+        if(w==1){poll();if(busy()){RECT r={0,bottom,width,height};InvalidateRect(win,&r,FALSE);}}
         if(w==2){KillTimer(win,2);preview();}
         if(w==3){
             bool any=false;
-            for(auto&[id,v]:fades)if(v>0&&v<100){v=v>9?v*2/3:0;InvalidateRect(control(id),nullptr,FALSE);any|=v>0;}
+            for(auto&[id,v]:fades)if(v>0&&v<100){v=fade(GetTickCount64()-started[id]);InvalidateRect(control(id),nullptr,FALSE);any|=v>0;}
             if(!any)KillTimer(win,3);
         }return 0;
     case WM_CLOSE:
@@ -629,7 +640,9 @@ extern "C" void desktop(){
     ShowWindow(root,SW_SHOWNORMAL);ShowWindow(root,SW_SHOWNA);UpdateWindow(root);SetFocus(list);
     if(!browse)launch(paths,cmd);
     MSG m;
-    while(GetMessage(&m,nullptr,0,0)>0){if(keys(m))continue;TranslateMessage(&m);DispatchMessage(&m);}
+    while(GetMessage(&m,nullptr,0,0)>0){if(m.message==WM_KEYDOWN){keyboard=true;SendMessage(root,WM_CHANGEUISTATE,MAKEWPARAM(UIS_CLEAR,UISF_HIDEFOCUS),0);}
+    else if(m.message==WM_LBUTTONDOWN){keyboard=false;SendMessage(root,WM_CHANGEUISTATE,MAKEWPARAM(UIS_SET,UISF_HIDEFOCUS),0);}
+    if(keys(m))continue;TranslateMessage(&m);DispatchMessage(&m);}
     for(auto icon:icons)ImageList_Destroy(icon);
     for(auto f:{normal,small,bold,title,mono})DeleteObject(f);
     DeleteObject(field);DeleteObject(paper);gp::GdiplusShutdown(token);OleUninitialize();

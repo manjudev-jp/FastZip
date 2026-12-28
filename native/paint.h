@@ -4,8 +4,8 @@ namespace gp=Gdiplus;
 int dpi=96;
 int d(int x){return MulDiv(x,dpi,96);}
 struct Palette{COLORREF paper,ink,sub,line,field,stripe,hover,selected,blue;};
-constexpr auto light=Palette{RGB(255,255,255),RGB(38,38,38),RGB(105,105,108),RGB(235,235,237),RGB(243,243,244),RGB(248,248,249),RGB(238,238,240),RGB(210,231,255),RGB(0,105,211)};
-constexpr auto night=Palette{RGB(28,28,30),RGB(243,243,244),RGB(176,176,182),RGB(53,53,57),RGB(44,44,47),RGB(35,35,38),RGB(52,52,57),RGB(29,71,118),RGB(110,184,255)};
+constexpr auto light=Palette{RGB(255,255,255),RGB(31,31,31),RGB(105,105,108),RGB(235,235,235),RGB(243,243,244),RGB(248,248,248),RGB(238,238,240),RGB(210,231,255),RGB(0,112,214)};
+constexpr auto night=Palette{RGB(28,28,30),RGB(228,228,230),RGB(176,176,182),RGB(43,43,46),RGB(44,44,47),RGB(35,35,38),RGB(52,52,57),RGB(29,71,118),RGB(110,184,255)};
 Palette colors=light;
 HFONT normal,small,bold,title,mono;
 HBRUSH paper,field;
@@ -25,12 +25,17 @@ void roundPath(gp::GraphicsPath&p,float x,float y,float w,float h,float radius){
     p.AddArc(x,y,z,z,180,90);p.AddArc(x+w-z,y,z,z,270,90);
     p.AddArc(x+w-z,y+h-z,z,z,0,90);p.AddArc(x,y+h-z,z,z,90,90);p.CloseFigure();
 }
-void rounded(HDC dc,RECT r,COLORREF c,int radius=6,COLORREF edge=CLR_INVALID){
+void rounded(HDC dc,RECT r,COLORREF c,int radius=7,COLORREF edge=CLR_INVALID){
     if(r.right<=r.left||r.bottom<=r.top)return;
     gp::Graphics g(dc);g.SetSmoothingMode(gp::SmoothingModeAntiAlias);
     gp::GraphicsPath p;roundPath(p,r.left+.5f,r.top+.5f,float(r.right-r.left-1),float(r.bottom-r.top-1),float(d(radius)));
     gp::SolidBrush b(color(c));g.FillPath(&b,&p);
     if(edge!=CLR_INVALID){gp::Pen pen(color(edge));g.DrawPath(&pen,&p);}
+}
+void focusRing(HDC dc,RECT r){
+    gp::Graphics g(dc);g.SetSmoothingMode(gp::SmoothingModeAntiAlias);
+    gp::GraphicsPath path;roundPath(path,r.left+1.f,r.top+1.f,float(r.right-r.left-2),float(r.bottom-r.top-2),float(d(5)));
+    gp::Pen p(gp::Color(179,0,96,226),float(d(2)));g.DrawPath(&p,&path);
 }
 void fileIcon(HDC dc,int x,int y,int px,const Str&name,bool folder){
     gp::Graphics g(dc);g.SetSmoothingMode(gp::SmoothingModeAntiAlias);g.TranslateTransform(float(x),float(y));g.ScaleTransform(px/64.f,px/64.f);
@@ -58,7 +63,7 @@ enum Id{Back=10,Forward,Up,Places,Add,Pack,Extract,Grid,List,Preview,More,Find,F
 Open=60,Quick,PickFile,PickFolder,PickLocation,AddSelected,CompressAll,ClearAll,Refresh,ShowFolder,Theme,Menu=70,Candidate,Defaults,SaveList,Remove,GoTo,Place=100,Mode=110,History=120,Basket=180};
 void glyph(HDC dc,int id,int x,int y,COLORREF c,int px=18){
     gp::Graphics g(dc);g.SetSmoothingMode(gp::SmoothingModeAntiAlias);g.TranslateTransform(float(x),float(y));g.ScaleTransform(d(px)/24.f,d(px)/24.f);
-    gp::Pen p(color(c),1.75f);p.SetLineCap(gp::LineCapRound,gp::LineCapRound,gp::DashCapRound);p.SetLineJoin(gp::LineJoinRound);
+    gp::Pen p(color(c),1.5f);p.SetLineCap(gp::LineCapRound,gp::LineCapRound,gp::DashCapRound);p.SetLineJoin(gp::LineJoinRound);
     auto l=[&](int a,int b,int u,int v){g.DrawLine(&p,a,b,u,v);};
     switch(id){
         case Back:case Prev:l(15,5,8,12);l(8,12,15,19);break;
@@ -67,7 +72,7 @@ void glyph(HDC dc,int id,int x,int y,COLORREF c,int px=18){
         case Add:case Plus:l(5,12,19,12);l(12,5,12,19);break;
         case Less:l(5,12,19,12);break;
         case Pack:case Extract:{
-            g.DrawRectangle(&p,4,13,16,8);l(2,13,22,13);l(10,17,14,17);l(12,2,12,10);int a=id==Pack?6:6,b=id==Pack?10:2;l(8,a,12,b);l(12,b,16,a);break;}
+            g.DrawRectangle(&p,4,13,16,8);l(2,13,22,13);l(10,17,14,17);l(12,2,12,10);int a=6,b=id==Pack?10:2;l(8,a,12,b);l(12,b,16,a);break;}
         case Grid:for(int a:{4,14})for(int b:{4,14})g.DrawRectangle(&p,a,b,6,6);break;
         case List:for(int a:{6,12,18}){l(4,a,5,a);l(9,a,20,a);}break;
         case Preview:g.DrawRectangle(&p,2,4,20,16);l(15,4,15,20);break;
