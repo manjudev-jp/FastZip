@@ -32,9 +32,14 @@
 .member small {font-variant-numeric:tabular-nums}
 .member i {color:var(--action)}
 i[data-kind] {color:var(--muted)}
-i[data-kind=zip],i[data-kind=folder] {color:var(--ink)}
-i[data-kind=folder] svg {fill:light-dark(#d2d2d2,#555)}
+i[data-kind=folder],.location>i[data-icon=folder] {color:light-dark(#986000,#ffcb63)}
+i[data-kind=folder] svg,.location>i[data-icon=folder] svg {fill:light-dark(#ffda70,#835708)}
+i[data-kind=zip],#root i[data-icon=archive] {color:light-dark(#205eb9,#89bbff)}
 i[data-kind=zip] svg {stroke-width:2}
+i[data-kind=doc] {color:light-dark(#466487,#abc7ec)}
+i[data-kind=photo] {color:light-dark(#7944bf,#c6a3ff)}
+i[data-kind=pdf] {color:light-dark(#bc3341,#ff9199)}
+i[data-kind=table] {color:light-dark(#167147,#7fd8a4)}
 .member button {font-weight:400}
 .member small {font-size:13px}
 .member.chosen:hover {background:var(--selected-hover)}
