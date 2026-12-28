@@ -114,7 +114,7 @@ function suggest(){
   if(current.items.length>1) return "Archive";
   return first.directory?name:name.replace(/(?!^)\.[^.]+$/,"") || "Archive";
 }
-function list(){
+function list(startAt=0){
   const items=current.items;
   const names=new Set(), conflicts=new Set();
   for(const f of items){
@@ -127,12 +127,29 @@ function list(){
   $("count").textContent="圧縮リスト　"+items.length.toLocaleString()+" 項目";
   $("total").textContent=items.some(f=>f.directory)?"フォルダーを含む "+items.length+" 項目":
     "合計 "+size(items.reduce((sum,f)=>sum+f.size,0));
-  $("list").replaceChildren(...items.map((f,i)=>{
+  const pageSize=100;
+  let offset=0;
+  $("trayPages").hidden=items.length<=pageSize;
+  $("more").hidden=items.length>pageSize;
+  $("prevTray").onclick=()=>showPage(offset-pageSize);
+  $("nextTray").onclick=()=>showPage(offset+pageSize);
+  function showPage(start){
+    offset=Math.max(0,Math.min(start,Math.floor((items.length-1)/pageSize)*pageSize));
+    const end=Math.min(items.length,offset+pageSize);
+    $("prevTray").disabled=offset===0;
+    $("nextTray").disabled=end===items.length;
+    $("pageRange").textContent=(offset+1)+"–"+end;
+    $("list").replaceChildren(...items.slice(offset,end).map(makeItem));
+    $("list").scrollTop=0;
+  }
+  showPage(startAt);
+  function makeItem(f,i){
     const li=row(f.path,f.directory?"folder":isArchive([f])?"archive":"file",
       f.directory?"フォルダー":size(f.size),"x","一覧から外す",()=>{
-        items.splice(i,1);
+        items.splice(offset+i,1);
         if(!items.length) current.name="";
-        render();
+        if(items.length)list(offset);
+        else render();
       });
     FZ.fileIcon(li.firstChild,basename(f.path),f.directory);
     const label=li.querySelector("span"),name=document.createElement(f.directory?"div":"button");
@@ -155,7 +172,7 @@ function list(){
       };
     }
     return li;
-  }));
+  }
 }
 function archiveMenu(f,e){
   const menu=$("archiveMenu");
@@ -270,7 +287,10 @@ function render(next=current.items.length?(extracting()?"browser":"selection"):"
   $("applyOutput").disabled=false;
   pose();
   if(screen==="selection")list();
-  else $("list").replaceChildren();
+  else {
+    $("list").replaceChildren();
+    $("prevTray").onclick=$("nextTray").onclick=null;
+  }
   if(screen==="browser") browser.show(current.items[0].path).catch(error);
 }
 $("name").oninput=()=>{$("name").setCustomValidity("");current.name=$("name").value;};

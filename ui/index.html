@@ -86,7 +86,13 @@
         </div>
         <ul id="list"></ul>
         <p id="conflict" hidden role="alert">同名の項目があります。重複する項目を外してください。</p>
-        <div id="summary" class="inline"><span id="total"></span><span id="more">ドロップで追加</span></div>
+        <div id="summary" class="inline"><span id="total"></span><span id="more">ドロップで追加</span>
+          <div id="trayPages" class="inline" hidden>
+            <button id="prevTray" aria-label="前の100項目">前へ</button>
+            <span id="pageRange" aria-live="polite"></span>
+            <button id="nextTray" aria-label="次の100項目">次へ</button>
+          </div>
+        </div>
       </div>
       <div id="archiveAddress" class="inline address" hidden>
         <button class="icon" id="archiveBack" title="ファイル一覧に戻る" aria-label="ファイル一覧に戻る"><i data-icon="back"></i></button>

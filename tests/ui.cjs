@@ -101,6 +101,11 @@ async function run(){
       window.pick=["C:/a/data.zip"];$("files").click();await tick();
       ok(screen==="selection"&&pack.items[0].path.endsWith("data.zip"),"explicit zip addition");
       $("clear").click();window.pick=[];
+      await add(Array.from({length:205},(_,i)=>"C:/a/file"+i+".txt"));
+      ok($("list").children.length===100,"bounded tray");
+      $("nextTray").click();$("nextTray").click();$("list").querySelector(".icon").click();
+      ok($("list").children.length===4&&pack.items[200].path.endsWith("201.txt"),"remove from last page");
+      $("clear").click();
       $("history").click();ok($("dialog").open,"header history");$("close").click();
     }
     await send("C:/Users/Test/Downloads/配布資料.zip");
