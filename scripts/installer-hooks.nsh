@@ -13,10 +13,21 @@
   !insertmacro FastZipRemoveVerb "Software\Classes\SystemFileAssociations\${Ext}\shell\FastZip.extract" extract
 !macroend
 
+!macro FastZipRemoveMenu Target
+  ReadRegStr $0 HKCU "Software\Classes\${Target}\shell\FastZip" "FastZipOwner"
+  ReadRegStr $1 HKCU "Software\Classes\${Target}\shell\FastZip" "FastZipExe"
+  ${If} $0 == "${BUNDLEID}"
+  ${AndIf} $1 == "$INSTDIR\${MAINBINARYNAME}.exe"
+    DeleteRegKey HKCU "Software\Classes\${Target}\shell\FastZip"
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $UpdateMode <> 1
     Push $0
     Push $1
+    !insertmacro FastZipRemoveMenu "*"
+    !insertmacro FastZipRemoveMenu "Directory"
     !insertmacro FastZipRemoveArchiveVerbs ".zip"
     !insertmacro FastZipRemoveArchiveVerbs ".7z"
     !insertmacro FastZipRemoveArchiveVerbs ".tgz"

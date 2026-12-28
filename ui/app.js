@@ -433,9 +433,10 @@ async function init(){
     if(p.type==="drop") add(p.paths,screen==="empty"||current===pack&&!pack.items.length).catch(error);
   });
   const [action,paths]=await invoke("launch");
-  if(action==="extract" || action==="open") current=unpack;
+  if(action==="extract" || action==="extract-to" || action==="open") current=unpack;
   if(action==="zip") level=1;
   explorer.init().catch(error);
   await add(paths,action==="auto",action==="extract" || action==="zip");
+  if(action==="pack"||action==="extract-to")configure("all");
 }
 init().catch(error);

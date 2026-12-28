@@ -37,6 +37,12 @@ foreach ($action in 'open', 'extract') {
     New-ItemProperty -Path "$verbs.$action" -Name FastZipOwner -Value 'jp.fastzip.desktop' | Out-Null
     Set-Item -LiteralPath "$verbs.$action\command" -Value ('"{0}" --{1} "%1"' -f $path, $action)
 }
+$cascade = 'HKCU:\Software\Classes\Directory\shell\FastZip'
+if (Test-Path -LiteralPath $cascade) { throw 'Unexpected FastZip menu' }
+New-Item -Path "$cascade\shell\1.zip\command" -Force | Out-Null
+New-ItemProperty -Path $cascade -Name FastZipOwner -Value 'jp.fastzip.desktop' | Out-Null
+New-ItemProperty -Path $cascade -Name FastZipExe -Value $exe | Out-Null
 Invoke-SilentSetup (Join-Path $dir uninstall.exe)
+if (Test-Path -LiteralPath $cascade) { throw 'Cascade was not removed' }
 if ((Test-Path $exe) -or (Test-Path $key) -or (Test-Path "$verbs.open") -or
     !(Test-Path "$verbs.extract\command")) { throw 'Incorrect uninstall cleanup' }

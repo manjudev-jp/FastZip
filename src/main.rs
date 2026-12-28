@@ -23,6 +23,8 @@ fn launch() -> (String, Vec<PathBuf>) {
     let mut args = std::env::args_os().skip(1).peekable();
     let action = match args.peek().and_then(|s| s.to_str()) {
         Some("--extract") => "extract",
+        Some("--pack") => "pack",
+        Some("--extract-to") => "extract-to",
         Some("--zip") => "zip",
         Some("--open") => "open",
         _ => "auto",
@@ -201,6 +203,7 @@ fn open_folder(path: PathBuf) -> Result<(), String> {
 }
 
 fn main() {
+    shell::migrate_menu();
     tauri::Builder::default()
         .manage(Worker::default())
         .invoke_handler(tauri::generate_handler![
