@@ -194,6 +194,7 @@ function settings(){
   $("compression").hidden=ext;
   $("explain").hidden=!ext;
   $("nameLabel").textContent=ext?"フォルダー名":"ファイル名";
+  $("name").setCustomValidity("");
   $("name").value=name || suggest();
   $("suffix").textContent=ext?"":"."+format;
   $("destLabel").textContent=ext?"展開先":"保存先";
@@ -232,9 +233,11 @@ $("dismissOutput").onclick=discardOptions;
 $("outputDialog").oncancel=discardOptions;
 $("applyOutput").onclick=()=>{
   if(!$("outputDialog").open||picking||$("applyOutput").disabled)return;
-  if(!extracting()&&$("name").value.trim().toLowerCase()==="."+format){
-    $("name").focus();return;
-  }
+  const input=$("name"),name=outputName();
+  const device=/^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³])$/i;
+  const invalid=!name||/[<>:"/\\|?*\p{Cc}]|[. ]$/u.test(name)||device.test(name.split(".")[0].trimEnd());
+  input.setCustomValidity(invalid?"Windows で使える名前を入力してください。記号や末尾のピリオド、予約名は使えません。":"");
+  if(!input.reportValidity())return;
   const scope=extracting()?$("scope").value:"normal";
   try{
     const {autoOpen,autoClose,remember,key}=current;
@@ -270,7 +273,13 @@ function render(next=current.items.length?(extracting()?"browser":"selection"):"
   else $("list").replaceChildren();
   if(screen==="browser") browser.show(current.items[0].path).catch(error);
 }
-$("name").oninput=()=>{current.name=$("name").value;};
+$("name").oninput=()=>{$("name").setCustomValidity("");current.name=$("name").value;};
+$("name").onkeydown=e=>{
+  if(e.key==="Enter"&&!e.isComposing&&!e.repeat){
+    e.preventDefault();
+    $("applyOutput").click();
+  }
+};
 for(const id of ["autoOpen","autoClose","remember"])$(id).onchange=()=>current[id]=$(id).checked;
 function clear(){
   if(extracting()) browser.reset();
@@ -385,14 +394,17 @@ function progress(p){
   $("stat").textContent=p.items.toLocaleString()+" 項目　"+size(p.bytes)+(pct===null?"":" / "+size(p.total)+"　"+pct+"%");
 }
 
+function outputName(){
+  const name=current.name.trim()||suggest();
+  return !extracting()&&name.toLowerCase().endsWith("."+format)?name.slice(0,-1-format.length):name;
+}
 async function start(scope="normal"){
   if((!current.direct&&screen!=="selection" && screen!=="browser") || picking || document.querySelector("dialog[open]")) return;
   if(!current.direct&&scope==="normal"&&(extracting()?$("unpack").disabled:$("packStart").disabled))return;
   const ext=extracting();
   const selected=ext&&scope==="normal"?browser.selected():null;
   if(ext)browser.stopIfLoading();
-  let name=current.name.trim() || suggest();
-  if(!ext && name.toLowerCase().endsWith("."+format)) name=name.slice(0,-1-format.length);
+  const name=outputName();
   if(!name) { $("name").focus(); return; }
   const job={inputs:current.items.map(f=>f.path),directory:current.destination||parent(current.items[0].path),
     name,format:ext?null:format,level};

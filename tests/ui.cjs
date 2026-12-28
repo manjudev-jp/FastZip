@@ -187,6 +187,13 @@ async function run(){
     const closed=new Promise(resolve=>$("largePreview").addEventListener("close",resolve,{once:true}));
     $("closePreview").click();await closed;
     $("packStart").click();ok($("outputDialog").open&&!$("compression").hidden,"compression options");
+    for(const value of [".zip","a:b","CON.txt"]){
+      $("name").value=value;$("name").dispatchEvent(new Event("input"));
+      key($("name"),"Enter");
+      ok($("outputDialog").open&&!$("name").validity.valid,"invalid "+value);
+    }
+    $("name").value="sample";$("name").dispatchEvent(new Event("input"));
+    key($("name"),"Enter",{isComposing:true});ok($("outputDialog").open,"IME confirmation");
     $("formats").children[1].click();$("level").children[2].click();
     $("autoClose").click();$("autoOpen").click();$("remember").click();
     for(const failure of ["cancelled","error"]){
