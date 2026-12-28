@@ -87,7 +87,41 @@ function installMarquee(rows,height,{begin,range,end,clear}){
   return cancel;
 }
 
+// Lowercase once per listing, without attaching properties to every object.
+// When narrowing, compact matching indices in place. Backspace scans all names.
+function nameSearch(){
+  let names,indices,last="",count=0;
+  return (source,term)=>{
+    if(!term){last="";return source;}
+    names??=source.map(item=>item.name.toLowerCase());
+    indices??=new Uint32Array(source.length);
+    const narrow=last&&count<source.length&&term.startsWith(last);
+    const limit=narrow?count:source.length;
+    last=term;
+    count=0;
+    for(let i=0;i<limit;i++){
+      const j=narrow?indices[i]:i;
+      if(names[j].includes(term))indices[count++]=j;
+    }
+    if(count===source.length)return source;
+    const result=new Array(count);
+    for(let i=0;i<count;i++)result[i]=source[indices[i]];
+    return result;
+  };
+}
 function createExplorer(){
+  let matchNames=nameSearch();
+  function resolved(f){
+    const base=folder.path;
+    const sep=base.includes("\\")?"\\":"/";
+    return {...f,path:base+(base.endsWith(sep)?"":sep)+f.name};
+  }
+  function fileType(f){
+    if(f.directory)return "フォルダー";
+    if(archive.test(f.name))return "圧縮ファイル";
+    const dot=f.name.lastIndexOf(".");
+    return dot<0||dot===f.name.length-1?"ファイル":f.name.slice(dot+1).toUpperCase()+" ファイル";
+  }
   const rows=$("localRows"),search=$("localSearch"),selected=new Set(),history=[];
   const names={downloads:"ダウンロード",desktop:"デスクトップ",documents:"ドキュメント",pictures:"ピクチャ",home:"ホーム"};
   const glyph={desktop:"desktop",downloads:"downloads",documents:"doc",pictures:"photo",home:"home"};
@@ -128,11 +162,6 @@ function createExplorer(){
       if(back)history.pop();
       else if(folder&&folder.path!==path)history.push(folder.path);
       folder=data;
-      for(const f of data.items){
-        f.name=basename(f.path);
-        const ext=f.name.match(/\.([^.]+)$/)?.[1];
-        f.type=f.directory?"フォルダー":archive.test(f.name)?"圧縮ファイル":ext?ext.toUpperCase()+" ファイル":"ファイル";
-      }
       search.value="";address();sort(false);
       if(leaveArchive&&screen==="browser")$("archiveBack").click();
     }catch(e){
@@ -149,15 +178,17 @@ function createExplorer(){
       b.dataset.direction=b.dataset.sort===order?(direction>0?"asc":"desc"):"";
       b.title=b.dataset.direction?(direction>0?"昇順":"降順"):"並べ替え";
     }
+    const focused=items[cursor],start=items[anchor];
+    matchNames=nameSearch();
+    if(order==="type")for(const f of folder.items)f.type??=fileType(f);
     folder.items.sort((a,b)=>Number(b.directory)-Number(a.directory)||direction*(
       (["name","type"].includes(order)?compare.compare(a[order],b[order]):a[order]-b[order])||compare.compare(a.name,b.name)));
-    filter(keep);
+    filter(keep,focused,start);
   }
-  function filter(keep=false){
+  function filter(keep=false,focused,start){
     cancelDrag();
-    const focused=items[cursor],start=items[anchor];
     const term=search.value.toLowerCase();
-    items=(folder?.items||[]).filter(f=>!term||f.name.toLowerCase().includes(term));
+    items=matchNames(folder?.items||[],term);
     if(!keep)selected.clear();
     anchor=keep?items.indexOf(start):-1;
     cursor=keep?items.indexOf(focused):-1;
@@ -167,7 +198,7 @@ function createExplorer(){
     if(cursor>=0){rows.scrollTop=Math.max(0,cursor*height-rows.clientHeight/2);paint();}
   }
   function updatePreview(){
-    if(screen==="empty"||screen==="selection")preview.show(items[cursor]||null);
+    if(screen==="empty"||screen==="selection")preview.show(items[cursor]?resolved(items[cursor]):null);
   }
   function sync(){
     const count=selected.size;
@@ -193,6 +224,7 @@ function createExplorer(){
   }
   function open(f){
     if(!f||loading)return;
+    f=resolved(f);
     if(f.directory)visit(f.path);
     else if(isArchive([f]))openArchive(f);
     else preview.openFile(f);
@@ -205,19 +237,19 @@ function createExplorer(){
     FZ.fileIcon(symbol,f.name,f.directory);name.textContent=f.name;label.append(symbol,name);
     label.className="localName";el.title=f.name;
     el.append(label);
-    for(const value of [f.modified?date.format(f.modified*1000):"—",f.type,f.directory?"":size(f.size)]){
+    for(const value of [f.modified?date.format(f.modified*1000):"—",f.type??fileType(f),f.directory?"":size(f.size)]){
       const col=document.createElement("span");col.textContent=value;el.append(col);
     }
     el.onclick=e=>{
       rows.focus({preventScroll:true});
-      if(!e.ctrlKey&&!e.shiftKey&&label.contains(e.target)&&isArchive([f]))return open(f);
+      if(!e.ctrlKey&&!e.shiftKey&&label.contains(e.target)&&!f.directory&&archive.test(f.name))return open(f);
       selectItem(i,e.ctrlKey,e.shiftKey);
     };
     el.ondblclick=e=>{if(!e.ctrlKey&&!e.shiftKey)open(f);};
     el.oncontextmenu=e=>{
       e.preventDefault();
       if(!selected.has(f))selectItem(i,false,false);
-      if(selected.size===1&&isArchive([f]))return archiveMenu(f,e);
+      if(selected.size===1&&!f.directory&&archive.test(f.name))return archiveMenu(resolved(f),e);
       $("localOpen").hidden=selected.size!==1;
       $("localOpen").onclick=()=>{$("localMenu").hidePopover();open(f);};
       showContextMenu($("localMenu"),e);
@@ -315,14 +347,15 @@ function createExplorer(){
       current=pack;render();return;
     }
     // Only the visible selection belongs to a direct compression command.
-    compressSelection([...selected]);
+    compressSelection(Array.from(selected,resolved));
   }
   $("localPack").onclick=()=>{$("localMenu").hidePopover();compress();};
-  return {visit,compress,sync,deselect:()=>selectAll(false),updatePreview,selection:()=>[...selected],extract(){
+  return {visit,compress,sync,deselect:()=>selectAll(false),updatePreview,selection:()=>Array.from(selected,resolved),count:()=>selected.size,extract(){
     if(loading)return;
     if(!selected.size)return choose("archive");
-    if(!isArchive([...selected]))return notice("展開する圧縮ファイルを1つ選んでください");
-    openArchive([...selected][0]);configure("all");
+    const file=selected.size===1&&resolved(selected.values().next().value);
+    if(!file||!isArchive([file]))return notice("展開する圧縮ファイルを1つ選んでください");
+    openArchive(file);configure("all");
   },async init(){
     locations=await invoke("places");
     for(const [key,path] of locations){

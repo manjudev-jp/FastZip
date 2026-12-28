@@ -16,7 +16,7 @@ require("./ui.cjs");
           path:"Report-資料-"+String(i).padStart(6,"0")+".txt",directory:false,size:123,modified:0
         }));
         if(mode==="empty"){
-          window.largeFolder=files.map(f=>({...f,path:"C:/Test/"+f.path}));
+          window.largeFolder=files.map(({path,directory,size,modified})=>({name:path,directory,size,modified}));
           await explorer.visit("C:/Test");
           window.largeFolder=null;
         }else{

@@ -4,7 +4,7 @@ use tauri::{AppHandle, Manager};
 
 #[derive(Serialize)]
 pub struct LocalEntry {
-    path: PathBuf,
+    name: String,
     directory: bool,
     size: u64,
     modified: Option<u64>,
@@ -56,17 +56,17 @@ fn read_folder(path: PathBuf) -> Result<Folder, String> {
                 continue; // Hidden or system.
             }
         }
-        if entry.file_name().to_str().is_none() {
+        let Ok(name) = entry.file_name().into_string() else {
             skipped += 1;
             continue;
-        }
+        };
         let modified = meta
             .modified()
             .ok()
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
             .map(|t| t.as_secs());
         items.push(LocalEntry {
-            path: entry.path(),
+            name,
             directory: meta.is_dir(),
             size: meta.len(),
             modified,
@@ -101,7 +101,7 @@ mod tests {
         fs::write(&file, b"zip").unwrap();
         let info = read_folder(dir.path().into()).unwrap();
         assert_eq!(info.items.len(), 2);
-        assert!(info.items.iter().any(|i| i.directory && i.path == sub));
+        assert!(info.items.iter().any(|i| i.directory && i.name == "写真"));
         assert!(info.items.iter().any(|i| !i.directory && i.size == 3));
         assert!(read_folder(file).is_err());
         assert!(read_folder("relative".into()).is_err());

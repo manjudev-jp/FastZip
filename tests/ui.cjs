@@ -19,7 +19,7 @@ function mock(){
         if(window.largeFolder)return {path:args.path,items:window.largeFolder,skipped:0};
         const files=args.path.endsWith("desktop")?Array.from({length:500},(_,i)=>"item"+i+".txt"):["プロジェクト資料","写真","配布資料.zip","デザイン素材.7z","会議メモ.txt","売上レポート.xlsx","旅行の記録.jpg","請求書.pdf","バックアップ.tar.gz","ロゴ.png","契約書.docx","仕様書.pdf"];
         return {path:args.path,parent:"C:/Users/Test",skipped:0,items:files.map((n,i)=>({
-          path:args.path+"/"+n,directory:i<2,size:(i+1)*231374,modified:1797540000-i*162540
+          name:n,directory:i<2,size:(i+1)*231374,modified:1797540000-i*162540
         }))};
       }
       if(name==="browse"){
@@ -82,6 +82,10 @@ async function run(){
       ok($("back").disabled,"back");
       $("localSearch").value=".ZIP";$("localSearch").dispatchEvent(new Event("input"));
       ok(document.querySelectorAll(".localRow").length===1,"filter local files");
+      for(const [query,count] of [[".zipx",0],[".Zi",1],[".txt",1],[".zip",1]]){
+        $("localSearch").value=query;$("localSearch").dispatchEvent(new Event("input"));
+        ok(document.querySelectorAll(".localRow").length===count,"refine "+query);
+      }
       local("配布資料.zip").click();$("unpack").click();await tick();
       ok(screen==="browser"&&$("outputDialog").open&&$("scope").value==="all","direct extraction");
       $("dismissOutput").click();ok($("places").clientWidth&&$("archiveAddress").clientWidth,"shared navigation");$("archiveBack").click();

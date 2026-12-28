@@ -268,7 +268,10 @@ $("applyOutput").onclick=()=>{
 const explorer=createExplorer();
 function render(next=current.items.length?(extracting()?"browser":"selection"):"empty"){
   if(next==="empty")current=pack;
-  if(screen==="browser"&&next!=="browser")browser.leave();
+  if(screen==="browser"&&next!=="browser"){
+    if(next==="working")browser.leave();
+    else browser.reset();
+  }
   $("archiveMenu").hidePopover();
   $("entryMenu").hidePopover();
   screen=next;
@@ -332,7 +335,7 @@ $("home").onclick=()=>{
 $("pack").onclick=()=>{
   if(busy()||picking)return;
   if(screen==="empty"||screen==="selection"){
-    if(screen==="selection"&&!explorer.selection().length)return $("packStart").click();
+    if(screen==="selection"&&!explorer.count())return $("packStart").click();
     return explorer.compress();
   }
   if(!pack.items.length)return choose("file");
@@ -396,7 +399,7 @@ $("folders").onclick=()=>choose("folder");
 $("addMenu").onclick=e=>{if(e.target.closest("button"))$("addMenu").hidePopover();};
 $("addMenuButton").onclick=()=>{
   $("addMenu").style.left=$("addMenuButton").getBoundingClientRect().left+"px";
-  $("addSelected").disabled=screen==="browser"||!explorer.selection().length||screen==="done";
+  $("addSelected").disabled=screen==="browser"||!explorer.count()||screen==="done";
 };
 $("addSelected").onclick=()=>{
   const selected=explorer.selection();
@@ -491,7 +494,7 @@ document.addEventListener("keydown",e=>{
   if(e.key.toLowerCase()==="o"){ e.preventDefault(); choose("file",true); }
   if(e.key==="Enter"&&["empty","selection","browser"].includes(screen)){
     e.preventDefault();
-    $(screen==="browser"||isArchive(explorer.selection())?"unpack":"pack").click();
+    $(screen==="browser"||explorer.count()===1&&isArchive(explorer.selection())?"unpack":"pack").click();
   }
 });
 render();
