@@ -36,7 +36,14 @@ async function capture(){
         });
         if(errors.length)throw errors[0];
         const dir=width===760||["compress","working","done"].includes(name)?"target":"docs/screenshots";
+        if(name==="home"){
+          const bounds=await page.locator("#localRows").boundingBox();
+          await page.mouse.move(bounds.x+bounds.width-60,bounds.y+102);
+          await page.mouse.down();
+          await page.mouse.move(bounds.x+105,bounds.y+246,{steps:8});
+        }
         await page.screenshot({path:dir+"/"+name+".png"});
+        if(name==="home")await page.mouse.up();
         if(name==="home"){
           await page.locator(".localRow").filter({hasText:"配布資料.zip"}).click({button:"right"});
           await page.locator("#archiveMenu>button").hover();
