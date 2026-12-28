@@ -21,7 +21,11 @@ async function checkSelection(page) {
       await page.mouse.down();
       await page.mouse.move(x-180,y(b),{steps:5});
       assert.equal(await page.locator(".selectionBox:visible").count(),1);
-      if(cancel)await page.keyboard.press("Escape");
+      if(cancel){
+        await page.keyboard.press("Control+Enter");
+        assert.equal(await page.locator("dialog[open]").count(),0);
+        await page.keyboard.press("Escape");
+      }
       await page.mouse.up();
     }
     assert.equal(await page.locator("#empty input[type=checkbox]").count(),0);

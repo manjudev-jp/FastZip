@@ -26,6 +26,7 @@ function mock(){
         return (args.path.endsWith("many.zip")?Array.from({length:500},(_,i)=>"image"+i+".jpg"):list)
           .map((path,i)=>({path,size:path.endsWith(".png")?atob(sample).length:34567*(i+1),directory:false}));
       }
+      if(name==="inspect"&&args.paths[0]==="missing")throw "見つかりません";
       if(name==="inspect")return args.paths.map(path=>({path,directory:false,size:124567}));
       if(name==="preview"){
         if((args.member||args.path).endsWith(".png"))return Uint8Array.from(atob(sample),c=>c.charCodeAt(0)).buffer;
@@ -106,6 +107,8 @@ async function run(){
     ok($("viewer").hidden&&$("searchBox").hidden&&!$("outputDialog").open,"list first");
     if(mode==="list")return;
     if(!mode){
+      window.pick=["missing"];await choose("file");window.pick=[];
+      ok($("dialog").open&&current===unpack&&screen==="browser","failed addition preserves extraction");$("close").click();
       $("sortSize").click();$("sortSize").click();
       ok($("sortSize").dataset.order==="降順"&&!$("sortName").dataset.order,"sort state");
       $("sortName").click();

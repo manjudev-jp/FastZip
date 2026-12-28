@@ -323,18 +323,20 @@ for(const b of $("formats").children) b.onclick=()=>{
   settings();
 };
 
-async function add(paths,auto=false,quick=false){
+async function add(paths,auto=false,quick=false,target=current){
   if(!paths.length) return;
   const fresh=await invoke("inspect",{paths});
   if(!fresh.length || busy()) return;
   const single=isArchive(fresh);
-  if(auto) current=single?unpack:pack;
-  if(extracting()) {
+  if(auto)target=single?unpack:pack;
+  if(target===unpack) {
     if(!single) return dialog("圧縮ファイルを選択してください","ZIP、7z、tar.gz の圧縮ファイルを1つ選んでください。");
+    current=target;
     browser.reset();
     if(current.items.length) current.name="";
     current.items=fresh;
   } else {
+    current=target;
     const unique=new Map(current.items.map(f=>[f.path.toLowerCase(),f]));
     fresh.forEach(f=>unique.set(f.path.toLowerCase(),f));
     current.items=[...unique.values()];
@@ -352,13 +354,11 @@ async function choose(kind,auto=false){
   try {
     const paths=await invoke("choose",{kind});
     if(!paths.length) return;
-    if(kind==="file"||kind==="folder")current=pack;
     if(kind==="location")return explorer.visit(paths[0]);
-    if(kind==="archive")current=unpack;
     if(kind==="destination"){
       current.destination=paths[0];
       settings();
-    } else await add(paths,auto);
+    } else await add(paths,auto,false,kind==="archive"?unpack:pack);
   } catch(e) {error(e);} finally {picking=false;}
 }
 $("archiveBack").onclick=()=>{current=pack;render();$("localRows").focus();};
@@ -372,8 +372,7 @@ $("addMenuButton").onclick=()=>{
 $("addSelected").onclick=()=>{
   const selected=explorer.selection();
   if(!selected.length)return;
-  current=pack;
-  add(selected.map(f=>f.path)).catch(error);
+  add(selected.map(f=>f.path),false,false,pack).catch(error);
 };
 $("destination").onclick=()=>choose("destination");
 $("reset").onclick=()=>{current.destination="";settings();};
@@ -453,7 +452,7 @@ $("cancel").onclick=()=>{
   invoke("cancel").catch(error);
 };
 document.addEventListener("keydown",e=>{
-  if(busy() || e.isComposing || document.querySelector("dialog[open],:popover-open"))return;
+  if(e.defaultPrevented || busy() || e.isComposing || document.querySelector("dialog[open],:popover-open"))return;
   if((screen==="empty"||screen==="selection")&&e.key==="F5"){e.preventDefault();$("refresh").click();return;}
   if(!e.ctrlKey)return;
   if((screen==="empty"||screen==="selection")&&e.key.toLowerCase()==="f"){e.preventDefault();$("localSearch").focus();return;}

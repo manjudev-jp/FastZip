@@ -60,9 +60,9 @@ function installMarquee(rows,height,{begin,range,end,clear}){
   function up(e){if(e.pointerId===down.pointerId)finish(e.type==="pointercancel");}
   function cancel(){finish(true);}
   function key(e){
-    if(e.key==="Escape"&&!box.hidden){
-      e.stopPropagation();e.preventDefault();cancel();
-    }
+    if(box.hidden)return;
+    e.stopPropagation();e.preventDefault();
+    if(e.key==="Escape")cancel();
   }
   rows.addEventListener("pointerdown",e=>{
     if(e.button!==0||!e.isPrimary)return;
@@ -300,7 +300,7 @@ function createExplorer(){
     e.preventDefault();
   };
   search.oninput=()=>filter();
-  search.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&items.length){rows.focus();selectItem(0,false,false);}};
+  search.onkeydown=e=>{if(e.key==="Enter"&&!e.ctrlKey&&!e.isComposing&&items.length){rows.focus();selectItem(0,false,false);}};
   $("back").onclick=()=>visit(history.at(-1),true);
   $("parent").onclick=()=>visit(folder?.parent);
   $("refresh").onclick=()=>visit(folder?.path||locations[0]?.[1]);
