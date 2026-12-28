@@ -50,7 +50,7 @@ function createArchiveView(){
   const collator=new Intl.Collator("ja",{numeric:true}), height=44;
   let path="",entries=[],prefix="",folder=[],visible=[],order="name",direction=1;
   let generation=0,loading=false,errorText="",first=-1,anchor=-1,cursor=-1;
-  let bytes=0,visibleBytes=0,totalBytes=0,files=[],positions=new Map(),savedScroll=0;
+  let bytes=0,visibleBytes=0,totalBytes=0,firstFile=0,matchNames=nameSearch(),savedScroll=0;
   const active=()=>!$("browser").hidden;
   const canConfigure=()=>!errorText&&(loading||entries.length>0);
   const needsChoice=()=>!chosen.size&&(!!prefix||!!$("search").value||cursor>=0);
@@ -71,7 +71,7 @@ function createArchiveView(){
     folderClick=null;
     if(loading) invoke("stop_scan").catch(()=>{});
     generation++;
-    entries=[];folder=[];visible=[];files=[];positions.clear();chosen.clear();
+    entries=[];folder=[];visible=[];firstFile=0;matchNames=nameSearch();chosen.clear();
     path=prefix=errorText="";loading=false;first=anchor=cursor=-1;bytes=visibleBytes=totalBytes=savedScroll=0;
     $("search").value="";
     searchMode(false);
@@ -121,10 +121,16 @@ function createArchiveView(){
       if(!name)continue;
       let node=nodes.get(name);
       if(!node){
-        node={name,size:0,directory:slash>=0||entry.directory,items:[],checked:0,member:prefix+name,path};
+        node={name,size:0,directory:slash>=0||entry.directory,items:null,count:0,checked:0,member:slash<0?entry.path:prefix+name,path};
         nodes.set(name,node);
       }
-      node.items.push(entry);
+      // Only groups need an array of descendants. Leaves already have a path and size.
+      if(node.directory)(node.items??=[]).push(entry);
+      else if(node.count){
+        node.items??=[{path:node.member,size:node.size}];
+        node.items.push(entry);
+      }
+      node.count++;
       node.size+=entry.size;
       node.checked+=Number(chosen.has(entry.path));
     }
@@ -135,6 +141,7 @@ function createArchiveView(){
     if(focus)rows.focus();
   }
   function sort(){
+    matchNames=nameSearch();
     const focused=visible[cursor];
     folder.sort((a,b)=>Number(b.directory)-Number(a.directory)||
       direction*((order==="size"?a.size-b.size:0)||collator.compare(a.name,b.name)));
@@ -150,15 +157,14 @@ function createArchiveView(){
     folderClick=null;
     anchor=-1;
     const term=$("search").value.toLowerCase();
-    visible=term?folder.filter(f=>(f.searchName??=f.name.toLowerCase()).includes(term)):folder;
+    visible=matchNames(folder,term);
     $("matchCount").textContent=term?visible.length.toLocaleString()+" 件":"";
-    files=[];positions=new Map();
+    // Directories always sort before files, so preview positions are offsets.
+    firstFile=0;
+    while(firstFile<visible.length&&visible[firstFile].directory)firstFile++;
     visibleBytes=0;
-    visible.forEach((node,i)=>{
-      visibleBytes+=node.size;
-      if(!node.directory){positions.set(i,files.length);files.push(i);}
-    });
-    cursor=visible.indexOf(current);
+    for(const node of visible)visibleBytes+=node.size;
+    cursor=current?visible.indexOf(current):-1;
     const message=loading?"圧縮ファイルを読み込んでいます…":errorText||(visible.length?"":term?"一致する項目がありません":"空の圧縮ファイルまたはフォルダーです");
     $("emptyArchive").hidden=!message;
     $("emptyArchive").textContent=message;
@@ -170,7 +176,7 @@ function createArchiveView(){
   }
   function sync(){
     let here=0;
-    for(const n of visible)here+=n.checked;
+    if(chosen.size)for(const n of visible)here+=n.checked;
     $("unselect").hidden=!chosen.size;
     const hidden=chosen.size-here;
     $("itemsLabel").textContent=chosen.size?chosen.size.toLocaleString()+" 項目を選択"+(hidden?"（表示外 "+hidden+"）":"")+"　"+size(bytes):
@@ -184,22 +190,24 @@ function createArchiveView(){
     rows.removeAttribute("aria-activedescendant");
     for(const row of rows.querySelectorAll(".member")){
       const i=Number(row.dataset.index),node=visible[i];
-      const checked=drag?dragState(i,node):node.checked===node.items.length;
+      const checked=drag?dragState(i,node):node.checked===node.count;
       row.classList.toggle("chosen",checked);
       row.classList.toggle("pointed",i===cursor);
       row.setAttribute("aria-selected",String(checked));
-      const partial=!checked&&node.checked>0&&node.checked<node.items.length&&(!drag||drag.extend);
+      const partial=!checked&&node.checked>0&&node.checked<node.count&&(!drag||drag.extend);
       row.classList.toggle("partial",partial);
       row.setAttribute("aria-description",partial?"一部を選択中":"");
       if(i===cursor)rows.setAttribute("aria-activedescendant",row.id);
     }
   }
+  function markPath(member,size,on){
+    if(on&&!chosen.has(member)){chosen.add(member);bytes+=size;}
+    if(!on&&chosen.delete(member))bytes-=size;
+  }
   function mark(node,on){
-    for(const f of node.items){
-      if(on&&!chosen.has(f.path)){chosen.add(f.path);bytes+=f.size;}
-      if(!on&&chosen.delete(f.path))bytes-=f.size;
-    }
-    node.checked=on?node.items.length:0;
+    if(node.items)for(const f of node.items)markPath(f.path,f.size,on);
+    else markPath(node.member,node.size,on);
+    node.checked=on?node.count:0;
   }
   function clearSelection(){
     if(chosen.size)for(const n of folder)n.checked=0;
@@ -216,7 +224,7 @@ function createArchiveView(){
       for(let j=Math.min(i,anchor);j<=Math.max(i,anchor);j++)mark(visible[j],true);
     }else{
       if(!additive)clearSelection();
-      mark(n,n.checked!==n.items.length);
+      mark(n,n.checked!==n.count);
       anchor=chosen.size?i:-1;
     }
     cursor=i;
@@ -224,7 +232,7 @@ function createArchiveView(){
   }
   // During drag only paint the viewport. Expand folders into member paths once on release.
   function dragState(i,node){
-    const selected=node.checked===node.items.length;
+    const selected=node.checked===node.count;
     if(i<drag.first||i>drag.last)return drag.extend&&selected;
     return !drag.toggle||!selected;
   }
@@ -259,11 +267,11 @@ function createArchiveView(){
   }
   function updatePreview(){
     const node=visible[cursor];
-    preview.show(node,node&&!node.directory?step:null,positions.get(cursor),files.length);
+    preview.show(node,node&&!node.directory?step:null,cursor-firstFile,visible.length-firstFile);
   }
   function step(delta){
-    const i=files[positions.get(cursor)+delta];
-    if(i===undefined)return;
+    const i=cursor+delta;
+    if(i<firstFile||i>=visible.length)return;
     if(chosen.size>1){
       cursor=i;
       syncRows();updatePreview();
@@ -283,7 +291,7 @@ function createArchiveView(){
     else {cursor=i;syncRows();preview.expand();updatePreview();}
   }
   function context(i,e){
-    if(visible[i].checked!==visible[i].items.length)toggle(i,false,false);
+    if(visible[i].checked!==visible[i].count)toggle(i,false,false);
     showContextMenu(menu,e);
   }
   function makeRow(node,i){
@@ -299,7 +307,7 @@ function createArchiveView(){
     label.className="filename";
     const dot=node.name.lastIndexOf(".");
     const term=$("search").value;
-    const hit=term?node.searchName.indexOf(term.toLowerCase()):-1;
+    const hit=term?node.name.toLowerCase().indexOf(term.toLowerCase()):-1;
     if(hit>=0){
       const mark=document.createElement("mark");
       mark.textContent=node.name.slice(hit,hit+term.length);
