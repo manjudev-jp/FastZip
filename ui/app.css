@@ -45,7 +45,7 @@ main:has(#viewer:not([hidden])) {grid-template-columns:minmax(0,var(--list,.66fr
 #scope:disabled+i {display:none}
 #actions {justify-content:flex-end;gap:8px}
 #actions button {height:32px}
-#stopJob:enabled {background:var(--danger)}
+#stopJob:enabled {background:var(--danger);color:var(--on-accent)}
 #cancel,#again {margin-top:20px}
 #done,#working {overflow:auto;justify-content:safe center}
 #selection .toolbar #packStart,#browser .toolbar #start {height:32px;padding:0 15px;font-size:14px;margin-left:8px}

@@ -1,27 +1,27 @@
 /* FastZip desktop palette */
 :root {
   color-scheme:light dark;
-  --canvas:light-dark(#f3f6f8,#1c242b);
-  --surface:light-dark(#fff,#141b21);
-  --raised:light-dark(#fff,#222d35);
-  --well:light-dark(#edf1f4,#293641);
+  --canvas:light-dark(#f7f7f7,#101010);
+  --surface:light-dark(#fff,#080808);
+  --raised:light-dark(#fff,#1c1c1c);
+  --well:light-dark(#efefef,#282828);
   --control:var(--surface);
-  --ink:light-dark(#172732,#eef4f6);
-  --muted:light-dark(#4e606e,#b6c6d0);
-  --faint:light-dark(#60717c,#a1b4be);
-  --line:light-dark(#dce4e8,#34414b);
-  --stroke:light-dark(#c2cfd6,#516471);
-  --hover:light-dark(#eaf0f4,#2b3943);
-  --subtle:light-dark(#f6f9fb,#1c252d);
-  --selected:light-dark(#d8eeeb,#154443);
-  --selected-hover:light-dark(#c5e8e3,#205450);
-  --accent:light-dark(#006e68,#7adbd0);
-  --accent-hover:light-dark(#005d58,#9ce8dd);
-  --accent-active:light-dark(#004c48,#60cabd);
-  --action:light-dark(#006760,#8de5d9);
-  --on-accent:light-dark(white,#102929);
-  --success:light-dark(#187442,#84dca8);
-  --success-bg:light-dark(#f6ffed,#162312);
+  --ink:light-dark(#171717,#f5f5f5);
+  --muted:light-dark(#515151,#c2c2c2);
+  --faint:light-dark(#696969,#aaa);
+  --line:light-dark(#e4e4e4,#303030);
+  --stroke:light-dark(#cdcdcd,#535353);
+  --hover:light-dark(#f1f1f1,#242424);
+  --subtle:light-dark(#fafafa,#141414);
+  --selected:light-dark(#e3e3e3,#353535);
+  --selected-hover:light-dark(#d7d7d7,#414141);
+  --accent:light-dark(#171717,#f5f5f5);
+  --accent-hover:light-dark(#363636,#dedede);
+  --accent-active:light-dark(#000,#ccc);
+  --action:light-dark(#111111,#ffffff);
+  --on-accent:light-dark(white,#101010);
+  --success:var(--action);
+  --success-bg:var(--selected);
   --danger:light-dark(#b42331,#ff99a5);
   --focus:var(--action);
   --shadow-control:0 2px 0 #00000005;
@@ -105,8 +105,8 @@ button:focus-visible,select:focus-visible,.toggle input:focus-visible {outline:3
 #formats button+button {margin-left:-1px}
 #formats button:first-child {border-radius:6px 0 0 6px}
 #formats button:last-child {border-radius:0 6px 6px 0}
-#formats button:hover {color:var(--action);background:none}
-#formats [aria-pressed=true] {border-color:var(--accent);color:var(--action);z-index:1}
+#formats button[aria-pressed=false]:hover {color:var(--action);background:none}
+#formats [aria-pressed=true] {border-color:var(--accent);color:var(--on-accent);background:var(--accent);z-index:1}
 .select {position:relative}
 select {width:100%;appearance:none;padding:0 34px 0 11px}
 option {background:var(--raised);color:var(--ink)}
@@ -116,8 +116,8 @@ option {background:var(--raised);color:var(--ink)}
 .toggle input:hover {background:var(--faint)}
 .toggle input:checked {background:var(--accent)}
 .toggle input:checked:hover {background:var(--accent-hover)}
-.toggle input::before {content:"";width:18px;height:18px;margin-left:2px;border-radius:50%;background:white;box-shadow:0 2px 4px #00230b33;transition:transform var(--switch) var(--standard)}
-.toggle input:checked::before {transform:translateX(22px)}
+.toggle input::before {content:"";width:18px;height:18px;margin-left:2px;border-radius:50%;background:white;box-shadow:0 2px 4px #00000033;transition:transform var(--switch) var(--standard)}
+.toggle input:checked::before {transform:translateX(22px);background:var(--on-accent)}
 .panel {border-radius:var(--panel);border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow-panel)}
 .status-icon {justify-content:center;width:56px;height:56px;border-radius:50%;background:var(--success-bg);color:var(--success)}
 .status-icon svg {width:30px;height:30px;stroke-width:2.2}
