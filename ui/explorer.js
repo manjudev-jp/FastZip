@@ -111,6 +111,7 @@ function nameSearch(){
 }
 function createExplorer(){
   let matchNames=nameSearch();
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)matchNames=nameSearch();});
   function resolved(f){
     const base=folder.path;
     const sep=base.includes("\\")?"\\":"/";

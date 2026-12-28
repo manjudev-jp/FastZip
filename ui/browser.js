@@ -51,6 +51,7 @@ function createArchiveView(){
   let path="",entries=[],prefix="",folder=[],visible=[],order="name",direction=1;
   let generation=0,loading=false,errorText="",first=-1,anchor=-1,cursor=-1;
   let bytes=0,visibleBytes=0,totalBytes=0,firstFile=0,matchNames=nameSearch(),savedScroll=0;
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)matchNames=nameSearch();});
   const active=()=>!$("browser").hidden;
   const canConfigure=()=>!errorText&&(loading||entries.length>0);
   const needsChoice=()=>!chosen.size&&(!!prefix||!!$("search").value||cursor>=0);

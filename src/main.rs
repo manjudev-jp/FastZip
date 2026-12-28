@@ -210,12 +210,35 @@ fn open_folder(path: PathBuf) -> Result<(), String> {
     Ok(())
 }
 
+// A hint only. Older WebView2 versions can continue with their default policy.
+#[tauri::command]
+fn background_memory(webview: tauri::Webview, hidden: bool) {
+    #[cfg(windows)]
+    let _ = webview.with_webview(move |view| {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW as LOW,
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL as NORMAL, ICoreWebView2_19,
+        };
+        use windows_core::Interface;
+        // SAFETY: Tauri delivers the live controller on its owning UI thread.
+        // QueryInterface verifies support. No COM objects escape this callback.
+        unsafe {
+            if let Ok(core) = view.controller().CoreWebView2()
+                && let Ok(memory) = core.cast::<ICoreWebView2_19>()
+            {
+                let _ = memory.SetMemoryUsageTargetLevel(if hidden { LOW } else { NORMAL });
+            }
+        }
+    });
+}
+
 fn main() {
     shell::migrate_menu();
     tauri::Builder::default()
         .manage(Worker::default())
         .invoke_handler(tauri::generate_handler![
             launch,
+            background_memory,
             explorer::places,
             explorer::folder,
             browse,

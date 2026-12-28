@@ -499,6 +499,9 @@ document.addEventListener("keydown",e=>{
 });
 render();
 applyTheme(localStorage.getItem("fastzip.theme")).catch(error);
+document.addEventListener("visibilitychange",()=>{
+  invoke("background_memory",{hidden:document.hidden}).catch(()=>{});
+});
 async function init(){
   await listen("progress",e=>progress(e.payload));
   await listen("busy-close",()=>{if(busy())dialog("処理中です","","stopPanel");});
