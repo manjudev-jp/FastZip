@@ -469,7 +469,7 @@ async function init(){
   });
   const [action,paths]=await invoke("launch");
   if(action==="extract" || action==="extract-to" || action==="open") current=unpack;
-  if(action==="zip") level=1;
+  if(action==="zip"){format="zip";level=1;}
   explorer.init().catch(error);
   await add(paths,action==="auto",action==="extract" || action==="zip");
   if(action==="pack"||action==="extract-to")configure("all");
