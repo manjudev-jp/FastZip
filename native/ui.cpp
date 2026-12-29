@@ -9,6 +9,8 @@
 #include <gdiplus.h>
 #include <wincodec.h>
 #include <wrl/client.h>
+#include <wrl/implements.h>
+#include <dwrite_1.h>
 #include <uxtheme.h>
 #include <dwmapi.h>
 #include <array>
@@ -28,6 +30,7 @@ bool keyboard = false, grid = false, pane = true, large = false, syncing = false
      drag = false, closing = false, basketJob = false;
 int zoom = 100, side = 310, width, height, split, top, bottom, hot = -1;
 int cols[5];
+constexpr int gridCellWidth = 124;
 RECT searchBox;
 HIMAGELIST icons[2]{};
 std::map<int, int> fades;
@@ -124,7 +127,7 @@ void fonts() {
         if (previous)
             ImageList_Destroy(previous);
     }
-    ListView_SetIconSpacing(list, d(116), d(106));
+    ListView_SetIconSpacing(list, d(gridCellWidth), d(106));
 }
 void layout() {
     RECT r;
@@ -147,7 +150,7 @@ void layout() {
     };
     end(More, 32);
     end(Preview, 32, 10);
-    int sw = compact ? d(114) : min(d(230), width / 5);
+    int sw = compact ? d(122) : min(d(230), width / 5);
     right -= sw;
     searchBox = {right, y, right + sw, y + b};
     place(Search, right + d(30), y + d(6), sw - d(56), d(22));
@@ -287,7 +290,7 @@ void drawRow(NMLVCUSTOMDRAW &draw) {
     auto &c = colors;
     bool selected = ListView_GetItemState(list, i, LVIS_SELECTED) != 0;
     if (grid) {
-        r.right = r.left + d(112);
+        r.right = r.left + d(gridCellWidth - 4);
         r.bottom = r.top + d(94);
     }
     fill(dc, r, c.paper);
@@ -298,7 +301,7 @@ void drawRow(NMLVCUSTOMDRAW &draw) {
         focusRing(dc, r);
     if (grid) {
         fileIcon(dc, (r.left + r.right - d(54)) / 2, r.top + d(5), d(54), row.name, row.folder);
-        label(dc, {r.left + d(3), r.top + d(59), r.right - d(3), r.bottom}, row.name, c.ink, small,
+        label(dc, {r.left + d(1), r.top + d(59), r.right - d(1), r.bottom}, row.name, c.ink, small,
               DT_CENTER);
     } else {
         int x = r.left + d(11);
@@ -823,7 +826,7 @@ void action(int id) {
         large = false;
         grid = id == Grid;
         ListView_SetView(list, grid ? LV_VIEW_ICON : LV_VIEW_DETAILS);
-        ListView_SetIconSpacing(list, d(116), d(106));
+        ListView_SetIconSpacing(list, d(gridCellWidth), d(106));
         layout();
         SetFocus(list);
         break;
@@ -989,17 +992,8 @@ void createControls() {
 
 LRESULT CALLBACK track(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR) {
     int id = GetDlgCtrlID(h);
-    if (h == search && (msg == WM_PAINT || msg == WM_PRINTCLIENT) && GetWindowTextLength(h) == 0 &&
-        GetFocus() != h) {
-        auto result = DefSubclassProc(h, msg, w, l);
-        HDC dc = msg == WM_PAINT ? GetDC(h) : (HDC)w;
-        RECT r;
-        GetClientRect(h, &r);
-        label(dc, r, width < d(950) ? L"検索" : L"検索  (Ctrl+F)", colors.sub, normal);
-        if (msg == WM_PAINT)
-            ReleaseDC(h, dc);
-        return result;
-    }
+    if (h == search && paintIdleEdit(h, msg, w, normal, width < d(950) ? L"検索" : L"検索  (Ctrl+F)"))
+        return 0;
     if (h == list && marquee.handle(msg, w, l))
         return 0;
     if (h == list && msg == WM_PAINT && marquee.moved) {
@@ -1377,6 +1371,7 @@ extern "C" void desktop() {
     gp::GdiplusStartupInput input;
     ULONG_PTR token;
     gp::GdiplusStartup(&token, &input, nullptr);
+    initText();
     WNDCLASS wc{};
     wc.hInstance = instance;
     wc.lpfnWndProc = windowProc;
@@ -1448,6 +1443,7 @@ extern "C" void desktop() {
         DeleteObject(f);
     for (auto f : {&normal, &small, &bold, &title})
         f->reset();
+    textRenderer.Reset();
     DeleteObject(field);
     DeleteObject(paper);
     gp::GdiplusShutdown(token);

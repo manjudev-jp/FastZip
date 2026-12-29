@@ -22,7 +22,7 @@ struct OptionLayout {
         heading = labelFont(17, true, scale);
         buttonFont = labelFont(15, true, scale);
         HFONT old = editFont;
-        editFont = font(15, L"Meiryo UI", scale);
+        editFont = font(15, uiFace(), scale);
         for (HWND child = GetWindow(h, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT))
             SendMessage(child, WM_SETFONT, (WPARAM)editFont, FALSE);
         if (old)

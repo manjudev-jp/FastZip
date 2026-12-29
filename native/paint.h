@@ -16,16 +16,18 @@ constexpr auto night =
             RGB(35, 35, 38), RGB(52, 52, 57),    RGB(29, 71, 118),   RGB(110, 184, 255)};
 Palette colors = light;
 HFONT uiFont, previewFont;
-using LabelFont = std::unique_ptr<gp::Font>;
+#include "text.h"
+using LabelFont = std::unique_ptr<LabelStyle>;
 LabelFont normal, small, bold, title;
 HBRUSH paper, field;
 LabelFont labelFont(int px, bool strong = false, int scale = dpi) {
-    return std::make_unique<gp::Font>(L"Yu Gothic UI", px * scale / 96.f,
-                                      strong ? gp::FontStyleBold : gp::FontStyleRegular, gp::UnitPixel);
+    return std::make_unique<LabelStyle>(px * scale / 96.f, strong);
 }
-HFONT font(int px, Wide face = L"Meiryo UI", int scale = dpi) {
-    return CreateFontW(-MulDiv(px, scale, 96), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
-                       OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, face);
+HFONT font(int px, Wide face = uiFace(), int scale = dpi) {
+    bool noto = wcscmp(face, L"Noto Sans JP") == 0;
+    return CreateFontW(-MulDiv(px, scale, 96), 0, 0, 0, noto ? FW_MEDIUM : FW_NORMAL, 0, 0, 0,
+                       DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                       noto ? ANTIALIASED_QUALITY : CLEARTYPE_QUALITY, DEFAULT_PITCH, face);
 }
 void fill(HDC dc, RECT r, COLORREF c) {
     SetDCBrushColor(dc, c);
@@ -37,11 +39,16 @@ gp::Color color(COLORREF c) {
 void label(HDC dc, RECT r, const Str &t, COLORREF c, const LabelFont &f = normal, int align = DT_LEFT) {
     if (t.empty() || r.right <= r.left || r.bottom <= r.top)
         return;
+    if (!RectVisible(dc, &r))
+        return;
+    auto layout = f->layout(t, float(r.right - r.left), float(r.bottom - r.top), align);
+    if (layout && textRenderer->draw(dc, r, c, layout.Get()))
+        return;
     gp::Graphics g(dc);
     // Grid fitting can select bitmap glyphs for small Japanese text.
     g.SetTextRenderingHint(gp::TextRenderingHintAntiAlias);
     // Strengthen thin strokes without changing glyph widths or the heading weight.
-    if (f->GetStyle() == gp::FontStyleRegular)
+    if (f->fallback.GetStyle() == gp::FontStyleRegular)
         g.SetTextContrast(0);
     gp::StringFormat format(gp::StringFormat::GenericTypographic());
     format.SetFormatFlags(align == DT_WORDBREAK ? 0 : gp::StringFormatFlagsNoWrap);
@@ -51,13 +58,17 @@ void label(HDC dc, RECT r, const Str &t, COLORREF c, const LabelFont &f = normal
                         align == DT_CENTER ? gp::StringAlignmentCenter : gp::StringAlignmentNear);
     gp::SolidBrush brush(color(c));
     gp::RectF box(float(r.left), float(r.top), float(r.right - r.left), float(r.bottom - r.top));
-    g.DrawString(t.c_str(), int(t.size()), f.get(), box, &format, &brush);
+    g.DrawString(t.c_str(), int(t.size()), &f->fallback, box, &format, &brush);
 }
 int labelWidth(HDC dc, const Str &t, const LabelFont &f) {
+    auto layout = f->layout(t, 65536.f, 1024.f);
+    DWRITE_TEXT_METRICS metrics{};
+    if (layout && SUCCEEDED(layout->GetMetrics(&metrics)))
+        return int(metrics.width + 1);
     gp::Graphics g(dc);
     g.SetTextRenderingHint(gp::TextRenderingHintAntiAlias);
     gp::RectF bounds;
-    g.MeasureString(t.c_str(), int(t.size()), f.get(), gp::PointF(0.f, 0.f),
+    g.MeasureString(t.c_str(), int(t.size()), &f->fallback, gp::PointF(0.f, 0.f),
                     gp::StringFormat::GenericTypographic(), &bounds);
     return int(bounds.Width + 1);
 }

@@ -11,6 +11,26 @@ Str textOf(HWND h) {
     s.resize(GetWindowText(h, s.data(), n + 1));
     return s;
 }
+// Use the same text as the surrounding labels while idle. EDIT keeps its own
+// painting for caret movement, selection, IME composition and scrolled text.
+bool paintIdleEdit(HWND h, UINT msg, WPARAM w, const LabelFont &style, Wide hint = L"") {
+    if ((msg != WM_PAINT && msg != WM_PRINTCLIENT) || GetFocus() == h ||
+        SendMessage(h, EM_GETFIRSTVISIBLELINE, 0, 0) != 0)
+        return false;
+    Str text = textOf(h);
+    PAINTSTRUCT ps{};
+    HDC dc = msg == WM_PAINT ? BeginPaint(h, &ps) : (HDC)w;
+    RECT r;
+    GetClientRect(h, &r);
+    fill(dc, r, colors.field);
+    if (text.empty())
+        label(dc, r, hint, colors.sub, style);
+    else
+        label(dc, r, text, colors.ink, style);
+    if (msg == WM_PAINT)
+        EndPaint(h, &ps);
+    return true;
+}
 HWND control(int id) {
     return GetDlgItem(win, id);
 }
@@ -83,6 +103,15 @@ Paths pick(HWND owner, bool folder, bool multi, bool archive = false) {
     return result;
 }
 #include "option_layout.h"
+LRESULT CALLBACK optionEdit(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR data) {
+    auto &style = reinterpret_cast<OptionLayout *>(data)->body;
+    if (style && paintIdleEdit(h, msg, w, style))
+        return 0;
+    auto result = DefSubclassProc(h, msg, w, l);
+    if (msg == WM_SETFOCUS || msg == WM_KILLFOCUS || msg == WM_SETTEXT)
+        InvalidateRect(h, nullptr, TRUE);
+    return result;
+}
 INT_PTR CALLBACK options(HWND h, UINT msg, WPARAM w, LPARAM l) {
     auto *ui = (OptionLayout *)GetWindowLongPtr(h, DWLP_USER);
     if (msg == WM_INITDIALOG) {
@@ -92,6 +121,8 @@ INT_PTR CALLBACK options(HWND h, UINT msg, WPARAM w, LPARAM l) {
         bool pack = t->format != 0;
         tint(h);
         SetDialogDpiChangeBehavior(h, DDC_DISABLE_ALL, DDC_DISABLE_ALL);
+        for (int id : {203, 205})
+            SetWindowSubclass(GetDlgItem(h, id), optionEdit, 1, (DWORD_PTR)ui);
         for (int id : {211, 212, 213, 214, 215})
             SetWindowSubclass(GetDlgItem(h, id), drawChoice, 1, (DWORD_PTR)ui);
         for (int id : {208, 210})

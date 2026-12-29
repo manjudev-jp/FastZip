@@ -27,6 +27,7 @@ fn main() {
         "oleaut32",
         "uuid",
         "gdiplus",
+        "dwrite",
         "gdi32",
         "user32",
         "advapi32",
