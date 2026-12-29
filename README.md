@@ -2,28 +2,27 @@
 
 Windows x64 用の日本語の圧縮・展開アプリです。ZIP・7z・tar.gz に対応しています。Rust の処理エンジンと Win32 の画面を単体 EXE にまとめており、外部の圧縮ソフトや WebView2 は不要です。
 
-**[インストーラーをダウンロード](https://github.com/manjudev-jp/FastZip/releases/download/v1.2.0/FastZip-1.2.0-win-x64-setup.exe)**　·　[ポータブル版 ZIP](https://github.com/manjudev-jp/FastZip/releases/download/v1.2.0/FastZip-1.2.0-win-x64.zip)　·　[変更点と全配布ファイル](https://github.com/manjudev-jp/FastZip/releases/tag/v1.2.0)
+**[インストーラーをダウンロード](https://github.com/manjudev-jp/FastZip/releases/download/v1.2.1/FastZip-1.2.1-win-x64-setup.exe)**　·　[ポータブル版 ZIP](https://github.com/manjudev-jp/FastZip/releases/download/v1.2.1/FastZip-1.2.1-win-x64.zip)　·　[変更点と全配布ファイル](https://github.com/manjudev-jp/FastZip/releases/tag/v1.2.1)
 
 ![FastZip の一覧と右側の画像プレビュー](docs/screenshots/preview.png)
 
-## 1.2.0 の主な変更点
+## 1.2.1 の主な変更点
 
-- Windows の画面を Win32 に移行し、WebView2 の依存を削除
-- 一覧表示とアイコン表示、ドラッグによる範囲選択、キーボード操作を更新
-- 日本語フォントの描画、文字の濃さ、ライト・ダークテーマの配色を調整
-- 検索時の並べ替え結果の再利用とファイル名の照合処理を変更
-- 画像プレビューの非同期処理と複数選択時の項目一覧を追加
-- 展開ボタンと確認画面に展開範囲を、ステータスバーに表示外の選択件数を表示
+- 圧縮・展開の設定画面と一覧の右クリックメニューを変更
+- 展開範囲の指定に「選択した項目」と「すべての項目」のラジオボタンを追加
+- モニターごとの表示倍率に合わせて設定画面とウィンドウの最小サイズを調整
+- 文字描画に DirectWrite を導入し、日本語フォントに Noto Sans JP を優先
+- アイコン表示の間隔と検索欄の幅を調整
 
 ## インストール
 
 | 配布形式 | 起動方法 |
 | --- | --- |
-| インストーラー版 | `FastZip-1.2.0-win-x64-setup.exe` を実行します。現在のユーザー用にインストールされ、Windows の「設定」→「アプリ」→「インストールされているアプリ」から削除できます。 |
+| インストーラー版 | `FastZip-1.2.1-win-x64-setup.exe` を実行します。現在のユーザー用にインストールされ、Windows の「設定」→「アプリ」→「インストールされているアプリ」から削除できます。 |
 | ポータブル版 | ZIP をエクスプローラーで「すべて展開」し、`FastZip.exe` を起動します。 |
-| [単体 EXE](https://github.com/manjudev-jp/FastZip/releases/download/v1.2.0/FastZip.exe) | ダウンロードした `FastZip.exe` をそのまま起動します。 |
+| [単体 EXE](https://github.com/manjudev-jp/FastZip/releases/download/v1.2.1/FastZip.exe) | ダウンロードした `FastZip.exe` をそのまま起動します。 |
 
-EXE は未署名です。各ファイルの SHA-256 は [SHA256SUMS.txt](https://github.com/manjudev-jp/FastZip/releases/download/v1.2.0/SHA256SUMS.txt) で確認できます。
+EXE は未署名です。各ファイルの SHA-256 は [SHA256SUMS.txt](https://github.com/manjudev-jp/FastZip/releases/download/v1.2.1/SHA256SUMS.txt) で確認できます。
 
 ## 画面例
 
@@ -178,11 +177,11 @@ Windows x64、論理プロセッサー16個、標準設定で測定しました�
 
 1. `Cargo.toml` と `tauri.conf.json` のバージョンをそろえ、`cargo check` で `Cargo.lock` を更新します。README のバージョン、配布リンク、画面例を更新し、`docs/releases/vX.Y.Z.md` に変更点だけを箇条書きで記載します。
 2. 変更を `main` に反映し、上記のチェックが通ったコミットを確認します。
-3. そのコミットにバージョンタグを付けてプッシュします。次の例では `1.2.0` を使用します。
+3. そのコミットにバージョンタグを付けてプッシュします。次の例では `1.2.1` を使用します。
 
 ```sh
-git tag v1.2.0
-git push origin v1.2.0
+git tag v1.2.1
+git push origin v1.2.1
 ```
 
 `vX.Y.Z` のタグをプッシュすると、同じテストとビルドを実行し、タグ・設定・実行ファイルのバージョンが一致した場合だけ公開します。セットアップ EXE、配布 ZIP、単体の `FastZip.exe`、`SHA256SUMS.txt` を下書きに添付してから正式公開します。既存のリリースは上書きしません。手動の「Run workflow」では公開しません。
