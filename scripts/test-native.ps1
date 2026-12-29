@@ -34,12 +34,12 @@ Copy-Item icons/icon.ico (Join-Path $folder "ロゴ.ico") -Force
 Compress-Archive -Path "$folder\*.txt","$folder\*.ico","$folder\*.pdf","$folder\*.csv","$folder\*.xlsx" -DestinationPath "$folder\配布資料.zip" -Force
 $app=Start-Process -FilePath (Resolve-Path 'target/release/FastZip.exe') -WindowStyle Hidden -ArgumentList "--folder `"$folder`"" -PassThru
 try{
- for($i=0;$i -lt 100 -and !$app.MainWindowHandle -and !$app.HasExited;$i++){ Start-Sleep -Milliseconds 100; $app.Refresh() }
+ for($i=0;$i -lt 100 -and $app.MainWindowHandle -eq [IntPtr]::Zero -and !$app.HasExited;$i++){ Start-Sleep -Milliseconds 100; $app.Refresh() }
  $app.Refresh()
  Start-Sleep -Milliseconds 700
  $app.Refresh()
  $hw=$app.MainWindowHandle
- if(!$hw){throw "FastZip startup failed $($app.ExitCode)"}
+ if($hw -eq [IntPtr]::Zero){throw "FastZip startup failed $($app.ExitCode)"}
  $lv=[Desktop]::GetDlgItem($hw,22)
  $find=[Desktop]::GetDlgItem($hw,36)
  function Get-Count { [Desktop]::SendMessageW($lv,4100,[IntPtr]0,[IntPtr]0).ToInt32() }
@@ -49,7 +49,7 @@ try{
    for($i=0;$i -lt 50;$i++){if((Get-Count) -eq $count){return};Start-Sleep -Milliseconds 100}
    throw "Expected $count items, got $(Get-Count)"
  }
- if(!$lv -or !$find){throw 'Native list or search control missing'}
+ if($lv -eq [IntPtr]::Zero -or $find -eq [IntPtr]::Zero){throw 'Native list or search control missing'}
  Wait-Count 15
  if(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($app.Id) AND Name='msedgewebview2.exe'"){ throw 'Unexpected browser process' }
 function Invoke-Selection {
@@ -82,7 +82,7 @@ Wait-Count 0
 Assert-ControlText $hw 16 '選択を展開'
 Invoke-Action 16
 $dlg=[Desktop]::GetLastActivePopup($hw)
-if(!$dlg -or $dlg -eq $hw -or ![Desktop]::GetDlgItem($dlg,203)){throw 'Extraction dialog missing'}
+if($dlg -eq [IntPtr]::Zero -or $dlg -eq $hw -or [Desktop]::GetDlgItem($dlg,203) -eq [IntPtr]::Zero){throw 'Extraction dialog missing'}
 Assert-ControlText $dlg 1 '選択を展開'
 foreach($expected in 'すべて展開','選択を展開'){
  $null=[Desktop]::SendMessageW([Desktop]::GetDlgItem($dlg,211),245,[IntPtr]0,[IntPtr]0)

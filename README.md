@@ -1,29 +1,29 @@
 # FastZip
 
-Windows x64 用の日本語の圧縮・展開アプリです。ZIP・7z・tar.gz に対応し、外部の圧縮ソフトは不要です。開発版では Rust の処理エンジンと Win32 の画面を単体 EXE にまとめました。WebView2 は不要です。
+Windows x64 用の日本語の圧縮・展開アプリです。ZIP・7z・tar.gz に対応しています。Rust の処理エンジンと Win32 の画面を単体 EXE にまとめており、外部の圧縮ソフトや WebView2 は不要です。
 
-> 下のダウンロードリンクは公開済みの **v1.1.0** です。以下の画面例と使い方は **main のネイティブ版** に対応します。
-
-**[インストーラーをダウンロード](https://github.com/manjudev-jp/FastZip/releases/download/v1.1.0/FastZip-1.1.0-win-x64-setup.exe)**　·　[ポータブル版 ZIP](https://github.com/manjudev-jp/FastZip/releases/download/v1.1.0/FastZip-1.1.0-win-x64.zip)　·　[変更点と全配布ファイル](https://github.com/manjudev-jp/FastZip/releases/tag/v1.1.0)
+**[インストーラーをダウンロード](https://github.com/manjudev-jp/FastZip/releases/download/v1.2.0/FastZip-1.2.0-win-x64-setup.exe)**　·　[ポータブル版 ZIP](https://github.com/manjudev-jp/FastZip/releases/download/v1.2.0/FastZip-1.2.0-win-x64.zip)　·　[変更点と全配布ファイル](https://github.com/manjudev-jp/FastZip/releases/tag/v1.2.0)
 
 ![FastZip の一覧と右側の画像プレビュー](docs/screenshots/preview.png)
 
-## 1.1.0 の主な変更点
+## 1.2.0 の主な変更点
 
-- ファイル名の検索と圧縮ファイルのプレビューを高速化
-- 直接起動時のフォルダー読み込み、検索索引、並列処理のメモリ管理を変更
-- ZIP・7z・tar.gz の圧縮と展開処理を調整
-- 実行ファイルとポータブル版の配布サイズを削減
+- Windows の画面を Win32 に移行し、WebView2 の依存を削除
+- 一覧表示とアイコン表示、ドラッグによる範囲選択、キーボード操作を更新
+- 日本語フォントの描画、文字の濃さ、ライト・ダークテーマの配色を調整
+- 検索時の並べ替え結果の再利用とファイル名の照合処理を変更
+- 画像プレビューの非同期処理と複数選択時の項目一覧を追加
+- 展開ボタンと確認画面に展開範囲を、ステータスバーに表示外の選択件数を表示
 
 ## インストール
 
 | 配布形式 | 起動方法 |
 | --- | --- |
-| インストーラー版 | `FastZip-1.1.0-win-x64-setup.exe` を実行します。現在のユーザー用にインストールされ、Windows の「設定」→「アプリ」→「インストールされているアプリ」から削除できます。 |
+| インストーラー版 | `FastZip-1.2.0-win-x64-setup.exe` を実行します。現在のユーザー用にインストールされ、Windows の「設定」→「アプリ」→「インストールされているアプリ」から削除できます。 |
 | ポータブル版 | ZIP をエクスプローラーで「すべて展開」し、`FastZip.exe` を起動します。 |
-| [単体 EXE](https://github.com/manjudev-jp/FastZip/releases/download/v1.1.0/FastZip.exe) | ダウンロードした `FastZip.exe` をそのまま起動します。 |
+| [単体 EXE](https://github.com/manjudev-jp/FastZip/releases/download/v1.2.0/FastZip.exe) | ダウンロードした `FastZip.exe` をそのまま起動します。 |
 
-公開版 v1.1.0 には Microsoft Edge WebView2 ランタイムが必要です。インストーラーは未導入の場合にダウンロードします。EXE は未署名です。各ファイルの SHA-256 は [SHA256SUMS.txt](https://github.com/manjudev-jp/FastZip/releases/download/v1.1.0/SHA256SUMS.txt) で確認できます。
+EXE は未署名です。各ファイルの SHA-256 は [SHA256SUMS.txt](https://github.com/manjudev-jp/FastZip/releases/download/v1.2.0/SHA256SUMS.txt) で確認できます。
 
 ## 画面例
 
@@ -31,7 +31,7 @@ Windows x64 用の日本語の圧縮・展開アプリです。ZIP・7z・tar.gz
 | :---: | :---: |
 | ![ダウンロードフォルダーの一覧](docs/screenshots/home.png) | ![アイコン表示](docs/screenshots/grid.png) |
 | **ドラッグで複数選択** | **ZIP 内のテキストをダークテーマで表示** |
-| ![4項目を選択](docs/screenshots/drag.png) | ![テキストプレビュー](docs/screenshots/text.png) |
+| ![複数項目を選択](docs/screenshots/drag.png) | ![テキストプレビュー](docs/screenshots/text.png) |
 | **圧縮ファイルの中身** | **展開設定** |
 | ![ZIP の一覧](docs/screenshots/list.png) | ![選択した項目の展開](docs/screenshots/extract.png) |
 
@@ -52,7 +52,8 @@ Windows x64 用の日本語の圧縮・展開アプリです。ZIP・7z・tar.gz
 ### 中身を確認して展開する
 
 - ZIP・7z・tar.gz・tgz の名前をクリックするか、圧縮ファイルを 1 つドロップすると中身が表示されます。名前以外の列をクリックすれば、開かずに選択できます。
-- 上部の「展開」でフォルダー名と展開先を指定します。何も選択していないときは全体を展開します。ファイルやフォルダーを選ぶと、選択した項目だけを階層を保って取り出せます。設定で全体の展開にも切り替えられます。
+- 圧縮ファイル内で「すべて展開」を押すか、取り出したい項目を選んで「選択を展開」を押します。フォルダー名と展開先を確認して実行します。選択した項目は元の階層を保って展開されます。設定で全体の展開にも切り替えられます。
+- 圧縮ファイル内では検索や階層移動の後も選択が残ります。画面に表示されていない選択項目の件数は、右下の「表示外」で確認できます。
 - 一覧の右クリックメニューでは「FastZip」から操作を選べます。圧縮ファイルを直接右クリックしたときは「同名フォルダーに展開」で設定を省略できます。
 
 ### プレビュー
@@ -177,11 +178,11 @@ Windows x64、論理プロセッサー16個、標準設定で測定しました�
 
 1. `Cargo.toml` と `tauri.conf.json` のバージョンをそろえ、`cargo check` で `Cargo.lock` を更新します。README のバージョン、配布リンク、画面例を更新し、`docs/releases/vX.Y.Z.md` に変更点だけを箇条書きで記載します。
 2. 変更を `main` に反映し、上記のチェックが通ったコミットを確認します。
-3. そのコミットにバージョンタグを付けてプッシュします。次の例では `1.1.0` を使用します。
+3. そのコミットにバージョンタグを付けてプッシュします。次の例では `1.2.0` を使用します。
 
 ```sh
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 `vX.Y.Z` のタグをプッシュすると、同じテストとビルドを実行し、タグ・設定・実行ファイルのバージョンが一致した場合だけ公開します。セットアップ EXE、配布 ZIP、単体の `FastZip.exe`、`SHA256SUMS.txt` を下書きに添付してから正式公開します。既存のリリースは上書きしません。手動の「Run workflow」では公開しません。
