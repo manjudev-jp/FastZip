@@ -84,9 +84,16 @@ Invoke-Action 16
 $dlg=[Desktop]::GetLastActivePopup($hw)
 if($dlg -eq [IntPtr]::Zero -or $dlg -eq $hw -or [Desktop]::GetDlgItem($dlg,203) -eq [IntPtr]::Zero){throw 'Extraction dialog missing'}
 Assert-ControlText $dlg 1 '選択を展開'
+Assert-ControlText $dlg 215 '選択した 1 項目'
+Assert-ControlText $dlg 211 'すべての項目'
 foreach($expected in 'すべて展開','選択を展開'){
- $null=[Desktop]::SendMessageW([Desktop]::GetDlgItem($dlg,211),245,[IntPtr]0,[IntPtr]0)
+ $radio=if($expected -eq 'すべて展開'){211}else{215}
+ $null=[Desktop]::SendMessageW([Desktop]::GetDlgItem($dlg,$radio),245,[IntPtr]0,[IntPtr]0)
  Assert-ControlText $dlg 1 $expected
+ foreach($id in 211,215){
+   $checked=[Desktop]::SendMessageW([Desktop]::GetDlgItem($dlg,$id),240,[IntPtr]0,[IntPtr]0).ToInt32()
+   if($checked -ne [int]($id -eq $radio)){throw "Incorrect extraction scope for radio $id"}
+ }
 }
 $null=[Desktop]::PostMessageW($dlg,273,2,0)
 Start-Sleep -Milliseconds 300

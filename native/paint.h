@@ -19,12 +19,12 @@ HFONT uiFont, previewFont;
 using LabelFont = std::unique_ptr<gp::Font>;
 LabelFont normal, small, bold, title;
 HBRUSH paper, field;
-LabelFont labelFont(int px, bool strong = false) {
-    return std::make_unique<gp::Font>(L"Yu Gothic UI", px * dpi / 96.f,
+LabelFont labelFont(int px, bool strong = false, int scale = dpi) {
+    return std::make_unique<gp::Font>(L"Yu Gothic UI", px * scale / 96.f,
                                       strong ? gp::FontStyleBold : gp::FontStyleRegular, gp::UnitPixel);
 }
-HFONT font(int px, Wide face = L"Meiryo UI") {
-    return CreateFontW(-d(px), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
+HFONT font(int px, Wide face = L"Meiryo UI", int scale = dpi) {
+    return CreateFontW(-MulDiv(px, scale, 96), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
                        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, face);
 }
 void fill(HDC dc, RECT r, COLORREF c) {
@@ -41,7 +41,7 @@ void label(HDC dc, RECT r, const Str &t, COLORREF c, const LabelFont &f = normal
     // Grid fitting can select bitmap glyphs for small Japanese text.
     g.SetTextRenderingHint(gp::TextRenderingHintAntiAlias);
     // Strengthen thin strokes without changing glyph widths or the heading weight.
-    if (f == normal || f == small)
+    if (f->GetStyle() == gp::FontStyleRegular)
         g.SetTextContrast(0);
     gp::StringFormat format(gp::StringFormat::GenericTypographic());
     format.SetFormatFlags(align == DT_WORDBREAK ? 0 : gp::StringFormatFlagsNoWrap);
@@ -69,14 +69,14 @@ void roundPath(gp::GraphicsPath &p, float x, float y, float w, float h, float ra
     p.AddArc(x, y + h - z, z, z, 90, 90);
     p.CloseFigure();
 }
-void rounded(HDC dc, RECT r, COLORREF c, int radius = 7, COLORREF edge = CLR_INVALID) {
+void rounded(HDC dc, RECT r, COLORREF c, int radius = 7, COLORREF edge = CLR_INVALID, int scale = dpi) {
     if (r.right <= r.left || r.bottom <= r.top)
         return;
     gp::Graphics g(dc);
     g.SetSmoothingMode(gp::SmoothingModeAntiAlias);
     gp::GraphicsPath p;
     roundPath(p, r.left + .5f, r.top + .5f, float(r.right - r.left - 1), float(r.bottom - r.top - 1),
-              float(d(radius)));
+              float(MulDiv(radius, scale, 96)));
     gp::SolidBrush b(color(c));
     g.FillPath(&b, &p);
     if (edge != CLR_INVALID) {
@@ -84,13 +84,13 @@ void rounded(HDC dc, RECT r, COLORREF c, int radius = 7, COLORREF edge = CLR_INV
         g.DrawPath(&pen, &p);
     }
 }
-void focusRing(HDC dc, RECT r) {
+void focusRing(HDC dc, RECT r, int scale = dpi) {
     gp::Graphics g(dc);
     g.SetSmoothingMode(gp::SmoothingModeAntiAlias);
     gp::GraphicsPath path;
     roundPath(path, r.left + 1.f, r.top + 1.f, float(r.right - r.left - 2), float(r.bottom - r.top - 2),
-              float(d(5)));
-    gp::Pen p(color(colors.blue), float(d(2)));
+              float(MulDiv(5, scale, 96)));
+    gp::Pen p(color(colors.blue), float(MulDiv(2, scale, 96)));
     g.DrawPath(&p, &path);
 }
 void fileIcon(HDC dc, int x, int y, int px, const Str &name, bool folder) {

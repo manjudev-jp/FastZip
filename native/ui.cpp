@@ -369,7 +369,7 @@ void paint(HDC dc) {
             if (summary) {
                 size_t shown = 0;
                 for (auto &key : browser.selected) {
-                    if (shown == 4 || y + d(62) > bottom)
+                    if (shown == 4 || y + d(68) > bottom)
                         break;
                     detail(to_wstring(++shown).c_str(), base(key));
                 }
@@ -578,7 +578,8 @@ void process(Paths files, bool pack, bool quick = false, Paths members = {}, boo
         t.name = L"FastZip";
     t.open = setting(pack ? L"PackOpen" : L"ExtractOpen") != 0;
     t.close = setting(pack ? L"PackClose" : L"ExtractClose") != 0;
-    if (!quick && DialogBoxParam(instance, MAKEINTRESOURCE(200), win, options, (LPARAM)&t) != IDOK)
+    OptionLayout dialog(t);
+    if (!quick && DialogBoxParam(instance, MAKEINTRESOURCE(200), win, options, (LPARAM)&dialog) != IDOK)
         return;
     job = std::move(t);
     operation.clear();
@@ -675,19 +676,20 @@ void popup(int id, POINT pt = {}) {
     bool archive = local && b.selected.size() == 1 && packed(*b.selected.begin()) &&
                    !PathIsDirectoryW(b.selected.begin()->c_str());
     if (id == Files) {
-        auto s = sub(m, L"FastZip");
         if (archive)
-            entry(s, Open, L"中身を表示");
+            entry(m, Open, L"中身を表示");
         if (!local || archive) {
+            entry(m, Extract, local ? L"展開先を指定…" : b.selected.empty() ? L"すべて展開…" : L"選択を展開…");
             if (local)
-                entry(s, Quick, L"同名フォルダーに展開");
-            entry(s, Extract, !local && !b.selected.empty() ? L"選択した項目を展開…" : L"展開先を指定…");
+                entry(m, Quick, L"同名フォルダーに展開");
+            AppendMenu(m, MF_SEPARATOR, 0, nullptr);
         }
         if (local) {
-            entry(s, Pack, L"圧縮…");
-            entry(s, AddSelected, L"圧縮リストに追加", false, !b.selected.empty());
+            entry(m, Pack, L"圧縮…");
+            entry(m, AddSelected, L"圧縮リストに追加", false, !b.selected.empty());
+            AppendMenu(m, MF_SEPARATOR, 0, nullptr);
         }
-        entry(s, Preview, L"プレビュー", pane);
+        entry(m, Preview, L"プレビュー", pane);
     } else if (id == Places) {
         entry(m, 0, b.here.full(), false, false);
         AppendMenu(m, MF_SEPARATOR, 0, nullptr);
@@ -1229,9 +1231,14 @@ LRESULT CALLBACK windowProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         for (HWND child = GetWindow(win, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT))
             SetWindowSubclass(child, track, 1, 0);
         return 0;
-    case WM_GETMINMAXINFO:
-        ((MINMAXINFO *)l)->ptMinTrackSize = {d(800), d(540)};
+    case WM_GETMINMAXINFO: {
+        MONITORINFO monitor{sizeof(monitor)};
+        GetMonitorInfo(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &monitor);
+        auto &area = monitor.rcWork;
+        ((MINMAXINFO *)l)->ptMinTrackSize = {min(LONG(d(800)), area.right - area.left),
+                                             min(LONG(d(540)), area.bottom - area.top)};
         return 0;
+    }
     case WM_SIZE:
         if (w != SIZE_MINIMIZED && list)
             layout();
@@ -1240,7 +1247,12 @@ LRESULT CALLBACK windowProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         dpi = HIWORD(w);
         fonts();
         auto &r = *(RECT *)l;
-        SetWindowPos(h, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER);
+        MONITORINFO monitor{sizeof(monitor)};
+        GetMonitorInfo(MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST), &monitor);
+        auto &area = monitor.rcWork;
+        SetWindowPos(h, nullptr, r.left, r.top, min(r.right - r.left, area.right - area.left),
+                     min(r.bottom - r.top, area.bottom - area.top), SWP_NOZORDER);
+        layout();
         return 0;
     }
     case WM_SETTINGCHANGE:

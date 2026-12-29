@@ -82,56 +82,43 @@ Paths pick(HWND owner, bool folder, bool multi, bool archive = false) {
     }
     return result;
 }
-void extractionScope(HWND h, const Task &task) {
-    bool all = task.members.empty() || IsDlgButtonChecked(h, 211) != 0;
-    Str scope = all ? Str(L"すべて展開") :
-                L"選択した " + to_wstring(task.members.size()) + L" 項目を展開";
-    SetDlgItemText(h, 201, (scope + L"   /   " + base(task.files[0])).c_str());
-    SetDlgItemText(h, IDOK, all ? L"すべて展開" : L"選択を展開");
-}
+#include "option_layout.h"
 INT_PTR CALLBACK options(HWND h, UINT msg, WPARAM w, LPARAM l) {
-    auto *t = (Task *)GetWindowLongPtr(h, DWLP_USER);
+    auto *ui = (OptionLayout *)GetWindowLongPtr(h, DWLP_USER);
     if (msg == WM_INITDIALOG) {
-        t = (Task *)l;
+        ui = (OptionLayout *)l;
         SetWindowLongPtr(h, DWLP_USER, l);
+        auto *t = &ui->task;
         bool pack = t->format != 0;
         tint(h);
-        for (HWND child = GetWindow(h, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT))
-            SendMessage(child, WM_SETFONT, (WPARAM)uiFont, FALSE);
-        for (int id : {211, 212, 213, 214})
-            SetWindowTheme(GetDlgItem(h, id), L"", L"");
-        for (int id : {203, 205, 208, 210})
+        SetDialogDpiChangeBehavior(h, DDC_DISABLE_ALL, DDC_DISABLE_ALL);
+        for (int id : {211, 212, 213, 214, 215})
+            SetWindowSubclass(GetDlgItem(h, id), drawChoice, 1, (DWORD_PTR)ui);
+        for (int id : {208, 210})
             SetWindowTheme(GetDlgItem(h, id), dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
         for (int id : {IDOK, IDCANCEL, 206})
             SendDlgItemMessage(h, id, BM_SETSTYLE, BS_OWNERDRAW, TRUE);
-        if (!pack) {
-            RECT bounds;
-            GetWindowRect(h, &bounds);
-            int shorten = d(t->members.empty() ? 52 : 18);
-            for (int id : {212, 213, 214, IDOK, IDCANCEL}) {
-                HWND ctrl = GetDlgItem(h, id);
-                RECT box;
-                GetWindowRect(ctrl, &box);
-                MapWindowPoints(nullptr, h, (POINT *)&box, 2);
-                SetWindowPos(ctrl, nullptr, box.left, box.top - shorten, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
-            }
-            SetWindowPos(h, nullptr, 0, 0, bounds.right - bounds.left, bounds.bottom - bounds.top - shorten,
-                         SWP_NOMOVE | SWP_NOZORDER);
-        }
         SetWindowText(h, pack ? L"圧縮" : L"展開");
-        if (pack) {
-            Str info = t->files.size() > 1 ? to_wstring(t->files.size()) + L" 項目" : base(t->files[0]);
-            SetDlgItemText(h, 201, info.c_str());
-            SetDlgItemText(h, IDOK, L"圧縮する");
-        } else
-            extractionScope(h, *t);
+        Str info = t->files.size() > 1 ? to_wstring(t->files.size()) + L" 項目を圧縮" : base(t->files[0]);
+        SetDlgItemText(h, 201, info.c_str());
+        SetDlgItemText(h, IDOK, pack ? L"圧縮する" : ui->scope() ? L"選択を展開" : L"すべて展開");
+        if (ui->scope()) {
+            SetDlgItemText(h, 215, (L"選択した " + to_wstring(t->members.size()) + L" 項目").c_str());
+            CheckDlgButton(h, 215, BST_CHECKED);
+        }
+        for (int id : {215, 211})
+            ShowWindow(GetDlgItem(h, id), ui->scope() ? SW_SHOW : SW_HIDE);
+        if (!pack) {
+            SetDlgItemText(h, 214, L"この展開先を次回も使う");
+            SetDlgItemText(h, 212, L"完了後に展開先を開く");
+        }
         SetDlgItemText(h, 202, pack ? L"ファイル名（拡張子を除く）" : L"フォルダー名");
         SetDlgItemText(h, 203, t->name.c_str());
         SetDlgItemText(h, 204, pack ? L"保存先" : L"展開先");
         SetDlgItemText(h, 205, t->dir.c_str());
         for (int i = 207; i <= 210; i++)
             ShowWindow(GetDlgItem(h, i), pack ? SW_SHOW : SW_HIDE);
-        ShowWindow(GetDlgItem(h, 211), pack || t->members.empty() ? SW_HIDE : SW_SHOW);
+
         for (Wide s : {L"ZIP", L"7z", L"tar.gz"})
             SendDlgItemMessage(h, 208, CB_ADDSTRING, 0, (LPARAM)s);
         for (Wide s : {L"高速", L"標準", L"高圧縮"})
@@ -141,12 +128,40 @@ INT_PTR CALLBACK options(HWND h, UINT msg, WPARAM w, LPARAM l) {
         CheckDlgButton(h, 212, t->open);
         CheckDlgButton(h, 213, t->close);
         CheckDlgButton(h, 214, !saved(pack ? L"PackDir" : L"ExtractDir").empty());
+        ui->layout(h, GetDpiForWindow(h));
+        SendMessage(h, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(h, 203), TRUE);
+        return FALSE;
+    }
+    if (!ui)
+        return FALSE;
+    auto *t = &ui->task;
+    if (msg == WM_DPICHANGED) {
+        ui->layout(h, HIWORD(w), (RECT *)l);
         return TRUE;
     }
-    if (msg == WM_COMMAND && t) {
+    if (msg == WM_PAINT || msg == WM_PRINTCLIENT) {
+        PAINTSTRUCT ps{};
+        HDC dc = msg == WM_PAINT ? BeginPaint(h, &ps) : (HDC)w;
+        ui->paint(h, dc);
+        if (msg == WM_PAINT)
+            EndPaint(h, &ps);
+        return TRUE;
+    }
+    if (msg == WM_LBUTTONDOWN) {
+        POINT pt{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+        if (PtInRect(&ui->nameBox, pt) || PtInRect(&ui->pathBox, pt)) {
+            SetFocus(GetDlgItem(h, PtInRect(&ui->nameBox, pt) ? 203 : 205));
+            return TRUE;
+        }
+    }
+    if (msg == WM_COMMAND) {
         int id = LOWORD(w);
-        if (id == 211 && HIWORD(w) == BN_CLICKED) {
-            extractionScope(h, *t);
+        if ((id == 203 || id == 205) && (HIWORD(w) == EN_SETFOCUS || HIWORD(w) == EN_KILLFOCUS)) {
+            InvalidateRect(h, id == 203 ? &ui->nameBox : &ui->pathBox, FALSE);
+            return TRUE;
+        }
+        if ((id == 211 || id == 215) && HIWORD(w) == BN_CLICKED) {
+            SetDlgItemText(h, IDOK, IsDlgButtonChecked(h, 211) ? L"すべて展開" : L"選択を展開");
             return TRUE;
         }
         if (id == 206) {
@@ -189,19 +204,15 @@ INT_PTR CALLBACK options(HWND h, UINT msg, WPARAM w, LPARAM l) {
         }
     }
     if (msg == WM_DRAWITEM) {
-        auto &it = *(DRAWITEMSTRUCT *)l;
-        auto r = it.rcItem;
-        fill(it.hDC, r, colors.paper);
-        bool primary = it.CtlID == IDOK;
-        rounded(it.hDC, r,
-                primary                         ? colors.ink
-                : (it.itemState & ODS_SELECTED) ? colors.hover
-                                                : colors.field,
-                8, (it.itemState & ODS_FOCUS) ? colors.blue : colors.line);
-        label(it.hDC, r, textOf(it.hwndItem), primary ? colors.paper : colors.ink, bold, DT_CENTER);
+        ui->draw(*(DRAWITEMSTRUCT *)l);
         return TRUE;
     }
-    if (msg == WM_CTLCOLORDLG || msg == WM_CTLCOLORSTATIC || msg == WM_CTLCOLOREDIT ||
+    if (msg == WM_CTLCOLOREDIT) {
+        SetTextColor((HDC)w, colors.ink);
+        SetBkColor((HDC)w, colors.field);
+        return (INT_PTR)field;
+    }
+    if (msg == WM_CTLCOLORDLG || msg == WM_CTLCOLORSTATIC ||
         msg == WM_CTLCOLORBTN) {
         SetTextColor((HDC)w, colors.ink);
         SetBkColor((HDC)w, colors.paper);
